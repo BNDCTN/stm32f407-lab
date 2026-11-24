@@ -1,0 +1,21 @@
+# Build output
+Debug/
+Release/
+build/
+
+# Eclipse / CubeIDE local settings
+.metadata/
+.settings/
+
+# Generated IDE metadata
+*.launch
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+*~
