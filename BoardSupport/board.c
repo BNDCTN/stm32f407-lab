@@ -25,8 +25,10 @@ typedef struct {
 
 // The whole board wiring in one place
 static const LedWiring ledWiring[BOARD_LED_COUNT] = {
-    [BOARD_LED_GREEN]  = { .pin = { GPIOD, 12U }, .pwmChannel = 1U },  // PD12 - TIM4_CH1
-    [BOARD_LED_ORANGE] = { .pin = { GPIOD, 13U }, .pwmChannel = 2U },  // PD13 - TIM4_CH2
+    [BOARD_LED_GREEN]  	= { .pin = { GPIOD, 12U }, .pwmChannel = 1U },  // PD12 - TIM4_CH1
+    [BOARD_LED_ORANGE] 	= { .pin = { GPIOD, 13U }, .pwmChannel = 2U },  // PD13 - TIM4_CH2
+	[BOARD_LED_RED]	   	= { .pin = { GPIOD, 14U }, .pwmChannel = 3U },  // PD14 - TIM4_CH3
+	[BOARD_LED_BLUE]	= { .pin = { GPIOD, 15U }, .pwmChannel = 4U },  // PD14 - TIM4_CH4
 };
 
 static const GpioPin buttonPin = { GPIOA, 0U };  // PA0, active-high

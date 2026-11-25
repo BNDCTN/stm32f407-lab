@@ -15,6 +15,8 @@
 #include <stdint.h>
 
 typedef enum {
+	BOARD_LED_BLUE,		// LD6
+	BOARD_LED_RED,		// LD5
     BOARD_LED_GREEN,    // LD4
     BOARD_LED_ORANGE,   // LD3
     BOARD_LED_COUNT
