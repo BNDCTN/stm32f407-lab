@@ -1,12 +1,16 @@
 /*
  * button.h
  *
- * Debounced push button.
+ * Debounced push button, driven by edges (interrupts).
  *
- * Component: knows nothing about pins, boards or what the press means.
- * The caller feeds raw samples and gets clean "pressed" events back.
+ * Component: knows nothing about pins, boards, interrupts or what the press
+ * means. The caller reports every raw edge with the current time and gets
+ * back whether that edge is a real press.
  *
- * Hides: contact bounce.
+ * Hides: contact bounce. Rule: an edge is a press only if the button was
+ * quiet (no edges) for at least debounceMs before it and reads pressed now.
+ * Bounce edges come in a burst, so only the first edge of a burst counts;
+ * the release burst starts with a "released" edge, so it is never a press.
  *
  * Every Button is an independent instance: two buttons on a board are
  * just two Button variables.
@@ -22,21 +26,17 @@
 // The struct is in the header only so the caller can allocate it
 // statically (this firmware does not use malloc).
 typedef struct {
-    uint8_t debounceSamples;
-    uint8_t stableCount;
-    bool stablePressed;
-    bool lastRawPressed;
-    bool pressEvent;
+    uint32_t debounceMs;
+    uint32_t lastEdgeMs;
+    bool     hadEdge;
 } Button;
 
-// debounceSamples: equal samples in a row that confirm a new state (1..255).
-// Debounce time = debounceSamples * period of Button_Update() calls.
-void Button_Init(Button *button, uint8_t debounceSamples);
+// debounceMs: quiet time that separates two presses (> 0)
+void Button_Init(Button *button, uint32_t debounceMs);
 
-// Feeds one raw sample. Call it with a fixed period.
-void Button_Update(Button *button, bool rawPressed);
-
-// Returns true once per confirmed press, then clears the event
-bool Button_WasPressed(Button *button);
+// Call on EVERY raw edge, both press and release.
+// nowMs: current time, rawPressed: button level right now.
+// Returns true if this edge is a new press.
+bool Button_OnEdge(Button *button, uint32_t nowMs, bool rawPressed);
 
 #endif /* BUTTON_H_ */

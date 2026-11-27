@@ -5,20 +5,20 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "pwm.h"
+#include "timer.h"
 #include "fault.h"
 
 #define PWM_MODE_1        6U        // OCxM = 110
 #define PSC_MAX_DIVIDER   65536U    // PSC is 16-bit, divider = PSC + 1
 
 static bool Pwm_IsSupportedTimer(const TIM_TypeDef *tim);
-static uint32_t Pwm_GetTimerClockHz(void);
 static volatile uint32_t *Pwm_GetCompareRegister(TIM_TypeDef *tim, uint8_t channel);
 
 void Pwm_Init(TIM_TypeDef *tim, uint32_t pwmFrequencyHz)
 {
     ASSERT(Pwm_IsSupportedTimer(tim));
 
-    uint32_t timerClockHz = Pwm_GetTimerClockHz();
+    uint32_t timerClockHz = Timer_GetApb1ClockHz();    // TIM2..TIM5 are on APB1
 
     // Checked by division, so pwmFrequencyHz * PWM_DUTY_MAX below cannot overflow
     ASSERT(pwmFrequencyHz > 0U);
@@ -83,18 +83,6 @@ void Pwm_SetDuty(TIM_TypeDef *tim, uint8_t channel, uint16_t duty)
 static bool Pwm_IsSupportedTimer(const TIM_TypeDef *tim)
 {
     return tim == TIM2 || tim == TIM3 || tim == TIM4 || tim == TIM5;
-}
-
-// All supported timers are on APB1.
-// Timer clock = PCLK1 if the APB1 prescaler is 1, otherwise 2 * PCLK1
-// (RM0090, clock tree). Relies on SystemCoreClock being up to date.
-static uint32_t Pwm_GetTimerClockHz(void)
-{
-    uint32_t prescalerBits = (RCC->CFGR & RCC_CFGR_PPRE1) >> RCC_CFGR_PPRE1_Pos;
-    uint32_t divShift = APBPrescTable[prescalerBits];
-    uint32_t pclk1Hz = SystemCoreClock >> divShift;
-
-    return (divShift == 0U) ? pclk1Hz : pclk1Hz * 2U;
 }
 
 static volatile uint32_t *Pwm_GetCompareRegister(TIM_TypeDef *tim, uint8_t channel)

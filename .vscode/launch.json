@@ -1,0 +1,25 @@
+{
+    // F5: build, flash and start debugging. Needs the Cortex-Debug extension.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug STM32F407 (ST-LINK)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "servertype": "stlink",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/GPT_GPIO.elf",
+            "device": "STM32F407VG",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "Build",
+
+            "serverpath": "${config:stm32.gdbServer}",
+            "stm32cubeprogrammer": "${config:stm32.programmerBin}",
+            "armToolchainPath": "${config:stm32.toolchainBin}",
+
+            // Register view of every peripheral (GPIOD, TIM4, RCC...) by name
+            "svdFile": "${config:stm32.svdFile}"
+        }
+    ]
+}

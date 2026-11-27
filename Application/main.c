@@ -1,8 +1,14 @@
 /*
  * main.c
  *
- * Composition root: creates component instances, connects inputs to the
- * controller and runs a cooperative main loop. No decisions are made here.
+ * Composition root: creates component instances and connects board events
+ * to the controller. No decisions are made here.
+ *
+ * Everything runs from interrupts:
+ *   button edge (EXTI)  -> debounce -> LightController_OnButtonPress()
+ *   every 10 ms (TIM2)  -> LightController_Update()
+ * Both board events have the same interrupt priority, so one never runs in
+ * the middle of the other and the controller needs no locking.
  */
 
 #include <stdint.h>
@@ -11,40 +17,34 @@
 #include "button.h"
 #include "light_controller.h"
 
-// Debounce time = BUTTON_PERIOD_MS * BUTTON_DEBOUNCE_SAMPLES = 10 ms
-#define BUTTON_PERIOD_MS          1U
-#define BUTTON_DEBOUNCE_SAMPLES   10U
-
+#define BUTTON_DEBOUNCE_MS        20U   // quiet time that separates two presses
 #define LIGHT_UPDATE_PERIOD_MS    10U
 
 static Button userButton;
 
+static void OnButtonEdge(void)
+{
+    if (Button_OnEdge(&userButton, Tick_GetMs(), Board_ButtonIsPressed())) {
+        LightController_OnButtonPress();
+    }
+}
+
+static void OnLightPeriod(void)
+{
+    LightController_Update();
+}
+
 int main(void)
 {
     Board_Init();
-    Button_Init(&userButton, BUTTON_DEBOUNCE_SAMPLES);
+    Button_Init(&userButton, BUTTON_DEBOUNCE_MS);
     LightController_Init();
 
-    uint32_t lastButtonTick = Tick_GetMs();
-    uint32_t lastLightTick = Tick_GetMs();
+    // Events start last: everything they use is initialised by now
+    Board_StartPeriodicEvent(LIGHT_UPDATE_PERIOD_MS, OnLightPeriod);
+    Board_ButtonEnableEdgeInterrupt(OnButtonEdge);
 
     while (1) {
-        uint32_t now = Tick_GetMs();
-
-        // Advancing by the period (not "= now") keeps a steady rate:
-        // missed periods are caught up on the next iterations
-        if ((uint32_t)(now - lastButtonTick) >= BUTTON_PERIOD_MS) {
-            lastButtonTick += BUTTON_PERIOD_MS;
-            Button_Update(&userButton, Board_ButtonIsPressed());
-        }
-
-        if (Button_WasPressed(&userButton)) {
-            LightController_OnButtonPress();
-        }
-
-        if ((uint32_t)(now - lastLightTick) >= LIGHT_UPDATE_PERIOD_MS) {
-            lastLightTick += LIGHT_UPDATE_PERIOD_MS;
-            LightController_Update();
-        }
+        // Nothing to do: all work happens in interrupts
     }
 }

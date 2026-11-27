@@ -1,0 +1,39 @@
+{
+    // Ctrl+Shift+B runs "Build". Other tasks: Terminal -> Run Task...
+    "version": "2.0.0",
+    "options": {
+        "env": {
+            // make needs its own sh/mkdir/rm, which live next to make.exe
+            "PATH": "${config:stm32.makeBin};${config:stm32.toolchainBin};${env:PATH}"
+        }
+    },
+    "tasks": [
+        {
+            "label": "Build",
+            "type": "process",
+            "command": "${config:stm32.makeBin}/make.exe",
+            "args": ["-j8", "TOOLCHAIN_BIN=${config:stm32.toolchainBin}"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}"]
+            }
+        },
+        {
+            "label": "Clean",
+            "type": "process",
+            "command": "${config:stm32.makeBin}/make.exe",
+            "args": ["clean"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Flash",
+            "detail": "Build, write to the board via ST-LINK and restart it",
+            "type": "process",
+            "command": "${config:stm32.programmerBin}/STM32_Programmer_CLI.exe",
+            "args": ["-c", "port=SWD", "-w", "build/GPT_GPIO.elf", "-v", "-rst"],
+            "dependsOn": "Build",
+            "problemMatcher": []
+        }
+    ]
+}

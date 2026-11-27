@@ -10,10 +10,10 @@
 
 // Breathing speed of each LED: level change per update
 static const uint16_t breathingStep[BOARD_LED_COUNT] = {
-	[BOARD_LED_BLUE]	= 25U,
-	[BOARD_LED_RED] 	= 50U,
-    [BOARD_LED_GREEN]  	= 25U,
-    [BOARD_LED_ORANGE] 	= 50U,
+    [BOARD_LED_BLUE]   = 25U,
+    [BOARD_LED_RED]    = 30U,
+    [BOARD_LED_GREEN]  = 45U,
+    [BOARD_LED_ORANGE] = 50U,
 };
 
 static LedFx breathing[BOARD_LED_COUNT];

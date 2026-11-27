@@ -6,51 +6,27 @@
 #include "button.h"
 #include "fault.h"
 
-void Button_Init(Button *button, uint8_t debounceSamples)
+void Button_Init(Button *button, uint32_t debounceMs)
 {
     ASSERT(button != NULL);
-    ASSERT(debounceSamples > 0U);
+    ASSERT(debounceMs > 0U);
 
-    button->debounceSamples = debounceSamples;
-    button->stableCount = 0U;
-    button->stablePressed = false;
-    button->lastRawPressed = false;
-    button->pressEvent = false;
+    button->debounceMs = debounceMs;
+    button->lastEdgeMs = 0U;
+    button->hadEdge = false;
 }
 
-void Button_Update(Button *button, bool rawPressed)
+bool Button_OnEdge(Button *button, uint32_t nowMs, bool rawPressed)
 {
     ASSERT(button != NULL);
 
-    // Any change of the raw level restarts the debounce interval
-    if (rawPressed != button->lastRawPressed) {
-        button->lastRawPressed = rawPressed;
-        button->stableCount = 0U;
-    }
+    // Unsigned subtraction stays correct when the ms counter wraps around
+    bool wasQuiet = !button->hadEdge
+                 || (uint32_t)(nowMs - button->lastEdgeMs) >= button->debounceMs;
 
-    if (rawPressed == button->stablePressed) {
-        button->stableCount = 0U;
-        return;
-    }
+    // Every edge, bounce included, restarts the quiet interval
+    button->lastEdgeMs = nowMs;
+    button->hadEdge = true;
 
-    // Always below debounceSamples here (reset when reached), so no overflow
-    button->stableCount++;
-
-    if (button->stableCount >= button->debounceSamples) {
-        button->stablePressed = rawPressed;
-        button->stableCount = 0U;
-
-        if (button->stablePressed) {
-            button->pressEvent = true;
-        }
-    }
-}
-
-bool Button_WasPressed(Button *button)
-{
-    ASSERT(button != NULL);
-
-    bool event = button->pressEvent;
-    button->pressEvent = false;
-    return event;
+    return wasQuiet && rawPressed;
 }
