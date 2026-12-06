@@ -39,4 +39,13 @@ void Pwm_Start(TIM_TypeDef *tim);
 // The new duty applies from the next PWM period.
 void Pwm_SetDuty(TIM_TypeDef *tim, uint8_t channel, uint16_t duty);
 
+// --- Duty from DMA: one 16-bit duty value per PWM period ---
+
+// Where DMA has to write the duty of a channel. TIM3/TIM4 only: TIM2/TIM5 have
+// 32-bit CCRx, and the APB bridge would copy a 16-bit write into both halves.
+volatile void *Pwm_GetDutyAddress(TIM_TypeDef *tim, uint8_t channel);
+
+// Starts a DMA request (TIMx_UP) at every PWM period. Start the DMA stream first.
+void Pwm_EnableDmaRequest(TIM_TypeDef *tim);
+
 #endif /* PWM_H_ */

@@ -80,6 +80,18 @@ void Pwm_SetDuty(TIM_TypeDef *tim, uint8_t channel, uint16_t duty)
     *ccr = (duty > PWM_DUTY_MAX) ? PWM_DUTY_MAX : duty;
 }
 
+volatile void *Pwm_GetDutyAddress(TIM_TypeDef *tim, uint8_t channel)
+{
+    ASSERT(tim == TIM3 || tim == TIM4);     // 16-bit CCRx, see pwm.h
+    return Pwm_GetCompareRegister(tim, channel);
+}
+
+void Pwm_EnableDmaRequest(TIM_TypeDef *tim)
+{
+    ASSERT(Pwm_IsSupportedTimer(tim));
+    tim->DIER |= TIM_DIER_UDE;
+}
+
 static bool Pwm_IsSupportedTimer(const TIM_TypeDef *tim)
 {
     return tim == TIM2 || tim == TIM3 || tim == TIM4 || tim == TIM5;
