@@ -34,6 +34,25 @@
             "args": ["-c", "port=SWD", "-w", "build/GPT_GPIO.elf", "-v", "-rst"],
             "dependsOn": "Build",
             "problemMatcher": []
+        },
+        {
+            "label": "Build LCD diagnostic",
+            "type": "process",
+            "command": "${config:stm32.makeBin}/make.exe",
+            "args": ["-j8", "lcd_diag", "TOOLCHAIN_BIN=${config:stm32.toolchainBin}"],
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}"]
+            }
+        },
+        {
+            "label": "Flash LCD diagnostic",
+            "detail": "Replaces the application on the board with the ST7789 test (Tools/lcd_diag)",
+            "type": "process",
+            "command": "${config:stm32.programmerBin}/STM32_Programmer_CLI.exe",
+            "args": ["-c", "port=SWD", "-w", "build/lcd_diag.elf", "-v", "-rst"],
+            "dependsOn": "Build LCD diagnostic",
+            "problemMatcher": []
         }
     ]
 }

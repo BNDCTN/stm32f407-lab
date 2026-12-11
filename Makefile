@@ -3,6 +3,7 @@
 # builds are independent.
 #
 #   make           build build/GPT_GPIO.elf
+#   make lcd_diag  build build/lcd_diag.elf (display test, Tools/lcd_diag)
 #   make clean     remove build/
 #
 # New .c files in the folders below are picked up automatically.
@@ -58,12 +59,26 @@ LDFLAGS := $(CPU) -T$(LINKER_FILE) --specs=nosys.specs --specs=nano.specs \
 # Object files mirror the source tree, so equal file names never clash
 OBJECTS := $(addprefix $(BUILD_DIR)/,$(C_SOURCES:.c=.o) $(ASM_SOURCES:.s=.o))
 
-.PHONY: all clean
+# Stand-alone tools: own main(), only the drivers they need, no application
+LCD_DIAG_SOURCES := Tools/lcd_diag/lcd_diag.c Peripherals/gpio.c Peripherals/tick.c \
+                    $(wildcard Core/Src/*.c)
+LCD_DIAG_OBJECTS := $(addprefix $(BUILD_DIR)/,$(LCD_DIAG_SOURCES:.c=.o) $(ASM_SOURCES:.s=.o))
+
+# Bit-banged SPI: -O2 makes a full-screen fill several times faster than -O0
+$(BUILD_DIR)/Tools/lcd_diag/lcd_diag.o: CFLAGS += -O2
+
+.PHONY: all clean lcd_diag
 
 all: $(BUILD_DIR)/$(TARGET).elf
 
+lcd_diag: $(BUILD_DIR)/lcd_diag.elf
+
 $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) $(LINKER_FILE)
 	$(CC) $(OBJECTS) $(LDFLAGS) -o $@
+	$(SIZE) $@
+
+$(BUILD_DIR)/lcd_diag.elf: $(LCD_DIAG_OBJECTS) $(LINKER_FILE)
+	$(CC) $(LCD_DIAG_OBJECTS) $(subst $(TARGET).map,lcd_diag.map,$(LDFLAGS)) -o $@
 	$(SIZE) $@
 
 $(BUILD_DIR)/%.o: %.c
@@ -78,4 +93,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 # Header dependencies: a changed .h rebuilds the .c files that include it
--include $(OBJECTS:.o=.d)
+-include $(OBJECTS:.o=.d) $(LCD_DIAG_OBJECTS:.o=.d)
