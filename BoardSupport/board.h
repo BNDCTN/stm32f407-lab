@@ -25,9 +25,16 @@ typedef enum {
 
 #define BOARD_LED_LEVEL_MAX 1000U   // full brightness
 
-// Brings up all board hardware: clocks, pins, PWM, system tick.
-// All LEDs start switched off.
+// Common start of every application: known peripheral state and system tick.
+// Call it first. It does NOT switch on LEDs, button or encoder: an application
+// calls the Board_XxxInit() of the parts it uses, the rest stays off and its
+// pins and timers are free. Using a part before its init triggers ASSERT.
 void Board_Init(void);
+
+// --- LEDs ---
+
+// All LEDs start switched off. Occupies TIM4 and TIM5.
+void Board_LedInit(void);
 
 // level: 0..BOARD_LED_LEVEL_MAX
 void Board_LedSetLevel(BoardLed led, uint16_t level);
@@ -39,26 +46,38 @@ void Board_LedSetLevel(BoardLed led, uint16_t level);
 // The pattern owns the LED: Board_LedSetLevel() on it is overwritten within 1 ms.
 void Board_LedStartPattern(BoardLed led, const uint16_t *levels, uint16_t count);
 
+// --- Events ---
+
 // Event handlers run in interrupt context - keep them short.
 // ALL board event handlers run at the same interrupt priority, so they
 // never interrupt each other: data used only by handlers needs no locking.
 typedef void (*BoardEventHandler)(void);
 
-// Raw (not debounced) state of the user button B1
+// --- User button B1 ---
+
+void Board_ButtonInit(void);
+
+// Raw (not debounced) state
 bool Board_ButtonIsPressed(void);
 
 // Calls onEdge on every raw change of B1, both press and release.
 // Not debounced: contact bounce gives several calls per press.
 void Board_ButtonEnableEdgeInterrupt(BoardEventHandler onEdge);
 
-// Rotary encoder: calls onChange on every edge of channel A or B
+// --- Rotary encoder ---
+
+void Board_EncoderInit(void);
+
+// Calls onChange on every edge of channel A or B
 // (bounce included). Read both channels inside the handler.
 void Board_EncoderEnableInterrupt(BoardEventHandler onChange);
 
 bool Board_EncoderChannelAIsHigh(void);
 bool Board_EncoderChannelBIsHigh(void);
 
-// Calls onPeriod every periodMs (1..6553)
+// --- Periodic event ---
+
+// Calls onPeriod every periodMs (1..6553). Needs no init. Occupies TIM2.
 void Board_StartPeriodicEvent(uint32_t periodMs, BoardEventHandler onPeriod);
 
 #endif /* BOARD_H_ */

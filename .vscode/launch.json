@@ -1,5 +1,6 @@
 {
-    // F5: build, flash and start debugging. Needs the Cortex-Debug extension.
+    // F5: build, flash and debug the application selected by "stm32.app" in settings.json.
+    // Needs the Cortex-Debug extension.
     "version": "0.2.0",
     "configurations": [
         {
@@ -8,7 +9,7 @@
             "request": "launch",
             "servertype": "stlink",
             "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/GPT_GPIO.elf",
+            "executable": "${workspaceFolder}/build/${config:stm32.app}.elf",
             "device": "STM32F407VG",
             "interface": "swd",
             "runToEntryPoint": "main",

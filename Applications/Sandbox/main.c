@@ -1,5 +1,5 @@
 /*
- * main.c
+ * main.c - Sandbox
  *
  * Composition root: creates component instances and connects board events
  * to the controller. No decisions are made here.
@@ -34,6 +34,10 @@ static void OnLightPeriod(void);
 int main(void)
 {
     Board_Init();
+    Board_LedInit();
+    Board_ButtonInit();
+    Board_EncoderInit();
+
     Button_Init(&userButton, BUTTON_DEBOUNCE_MS);
     Encoder_Init(&dimmerEncoder, Board_EncoderChannelAIsHigh(),
                  Board_EncoderChannelBIsHigh());

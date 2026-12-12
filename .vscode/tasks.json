@@ -12,7 +12,8 @@
             "label": "Build",
             "type": "process",
             "command": "${config:stm32.makeBin}/make.exe",
-            "args": ["-j8", "TOOLCHAIN_BIN=${config:stm32.toolchainBin}"],
+            "detail": "Builds the application selected by stm32.app in .vscode/settings.json",
+            "args": ["-j8", "APP=${config:stm32.app}", "TOOLCHAIN_BIN=${config:stm32.toolchainBin}"],
             "group": { "kind": "build", "isDefault": true },
             "problemMatcher": {
                 "base": "$gcc",
@@ -28,10 +29,10 @@
         },
         {
             "label": "Flash",
-            "detail": "Build, write to the board via ST-LINK and restart it",
+            "detail": "Build the selected application (stm32.app), write it to the board via ST-LINK and restart it",
             "type": "process",
             "command": "${config:stm32.programmerBin}/STM32_Programmer_CLI.exe",
-            "args": ["-c", "port=SWD", "-w", "build/GPT_GPIO.elf", "-v", "-rst"],
+            "args": ["-c", "port=SWD", "-w", "build/${config:stm32.app}.elf", "-v", "-rst"],
             "dependsOn": "Build",
             "problemMatcher": []
         },

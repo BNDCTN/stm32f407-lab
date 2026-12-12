@@ -63,111 +63,30 @@ static const GpioPin buttonPin = { GPIOA, 0U };  // PA0, active-high
 static const GpioPin encoderAPin = { GPIOE, 7U };    // PE7, EXTI line 7
 static const GpioPin encoderBPin = { GPIOE, 8U };    // PE8, EXTI line 8
 
-static void Board_InitClocks(void);
+// Set by Board_XxxInit(). Without its init a part has no clock: register writes
+// would be silently ignored, so the functions below check these instead.
+static bool ledReady = false;
+static bool buttonReady = false;
+static bool encoderReady = false;
+
+static void Board_EnableClocks(uint32_t ahb1, uint32_t apb1, uint32_t apb2);
 static void Board_ResetPeripherals(void);
-static void Board_InitLeds(void);
-static void Board_InitButton(void);
-static void Board_InitEncoder(void);
 
 void Board_Init(void)
 {
-    Board_InitClocks();
     Board_ResetPeripherals();
-    Board_InitLeds();
-    Board_InitButton();
-    Board_InitEncoder();
     Tick_Init();
 }
 
-void Board_LedSetLevel(BoardLed led, uint16_t level)
+void Board_LedInit(void)
 {
-    ASSERT(led < BOARD_LED_COUNT);
-    Pwm_SetDuty(ledWiring[led].timer, ledWiring[led].channel, level);
-}
+    Board_EnableClocks(RCC_AHB1ENR_GPIOAEN          // external LED
+                       | RCC_AHB1ENR_GPIODEN        // on-board LEDs
+                       | RCC_AHB1ENR_DMA1EN,        // LED pattern
+                       RCC_APB1ENR_TIM4EN           // on-board LED PWM
+                       | RCC_APB1ENR_TIM5EN,        // external LED PWM
+                       0U);
 
-void Board_LedStartPattern(BoardLed led, const uint16_t *levels, uint16_t count)
-{
-    ASSERT(led < BOARD_LED_COUNT);
-    ASSERT(ledWiring[led].timer == PATTERN_TIMER);
-
-    volatile void *duty = Pwm_GetDutyAddress(PATTERN_TIMER, ledWiring[led].channel);
-
-    Dma_StartToPeripheral(&ledPatternDma, duty, levels, count);
-    Pwm_EnableDmaRequest(PATTERN_TIMER);
-}
-
-bool Board_ButtonIsPressed(void)
-{
-    return Gpio_Read(buttonPin);
-}
-
-void Board_ButtonEnableEdgeInterrupt(BoardEventHandler onEdge)
-{
-    Exti_Configure(buttonPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onEdge);
-}
-
-void Board_EncoderEnableInterrupt(BoardEventHandler onChange)
-{
-    // Lines 7 and 8 share the EXTI9_5 vector
-    Exti_Configure(encoderAPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
-    Exti_Configure(encoderBPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
-}
-
-bool Board_EncoderChannelAIsHigh(void)
-{
-    return Gpio_Read(encoderAPin);
-}
-
-bool Board_EncoderChannelBIsHigh(void)
-{
-    return Gpio_Read(encoderBPin);
-}
-
-void Board_StartPeriodicEvent(uint32_t periodMs, BoardEventHandler onPeriod)
-{
-    Timer_StartPeriodic(PERIODIC_TIMER, periodMs, BOARD_EVENT_IRQ_PRIORITY, onPeriod);
-}
-
-static void Board_InitClocks(void)
-{
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN     // button, external LED
-                 |  RCC_AHB1ENR_GPIODEN     // on-board LEDs
-                 |  RCC_AHB1ENR_GPIOEEN     // encoder
-                 |  RCC_AHB1ENR_DMA1EN;     // LED pattern
-    RCC->APB1ENR |= RCC_APB1ENR_TIM4EN      // on-board LED PWM
-                 |  RCC_APB1ENR_TIM5EN      // external LED PWM
-                 |  RCC_APB1ENR_TIM2EN;     // periodic event
-    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;   // EXTI port selection (EXTICR)
-
-    // STM32F4 errata: the peripheral clock becomes active 2 bus cycles
-    // after the enable bit is set, so an access right after it can be lost.
-    // Reading the register back is the documented workaround
-    // (HAL does the same in every __HAL_RCC_xxx_CLK_ENABLE()).
-    (void)RCC->AHB1ENR;
-    (void)RCC->APB1ENR;
-    (void)RCC->APB2ENR;
-}
-
-// A debugger "core reset" restarts the CPU but leaves peripherals configured
-// by the previous run. Resetting them guarantees their documented reset
-// state, so drivers do not depend on what ran before.
-// GPIO ports are not reset: GPIOA also carries the SWD pins (PA13/PA14),
-// and Gpio_Configure() sets every field of the pins it touches anyway.
-// SYSCFG/EXTI are not reset either: Exti_Configure() rewrites its line.
-static void Board_ResetPeripherals(void)
-{
-    uint32_t apb1 = RCC_APB1RSTR_TIM2RST | RCC_APB1RSTR_TIM4RST | RCC_APB1RSTR_TIM5RST;
-
-    RCC->APB1RSTR |= apb1;
-    RCC->APB1RSTR &= ~apb1;
-
-    // A circular stream left running would keep writing into TIM4 CCRx
-    RCC->AHB1RSTR |= RCC_AHB1RSTR_DMA1RST;
-    RCC->AHB1RSTR &= ~RCC_AHB1RSTR_DMA1RST;
-}
-
-static void Board_InitLeds(void)
-{
     for (uint32_t i = 0U; i < LED_TIMER_COUNT; i++) {
         Pwm_Init(ledTimers[i], LED_PWM_FREQUENCY_HZ);
     }
@@ -183,15 +102,118 @@ static void Board_InitLeds(void)
     for (uint32_t i = 0U; i < LED_TIMER_COUNT; i++) {
         Pwm_Start(ledTimers[i]);
     }
+
+    ledReady = true;
 }
 
-static void Board_InitButton(void)
+void Board_LedSetLevel(BoardLed led, uint16_t level)
 {
+    ASSERT(ledReady);
+    ASSERT(led < BOARD_LED_COUNT);
+    Pwm_SetDuty(ledWiring[led].timer, ledWiring[led].channel, level);
+}
+
+void Board_LedStartPattern(BoardLed led, const uint16_t *levels, uint16_t count)
+{
+    ASSERT(ledReady);
+    ASSERT(led < BOARD_LED_COUNT);
+    ASSERT(ledWiring[led].timer == PATTERN_TIMER);
+
+    volatile void *duty = Pwm_GetDutyAddress(PATTERN_TIMER, ledWiring[led].channel);
+
+    Dma_StartToPeripheral(&ledPatternDma, duty, levels, count);
+    Pwm_EnableDmaRequest(PATTERN_TIMER);
+}
+
+void Board_ButtonInit(void)
+{
+    // SYSCFG: EXTI port selection (EXTICR)
+    Board_EnableClocks(RCC_AHB1ENR_GPIOAEN, 0U, RCC_APB2ENR_SYSCFGEN);
     Gpio_Configure(buttonPin, GPIO_INPUT, GPIO_PULL_DOWN, 0U);
+
+    buttonReady = true;
 }
 
-static void Board_InitEncoder(void)
+bool Board_ButtonIsPressed(void)
 {
+    ASSERT(buttonReady);
+    return Gpio_Read(buttonPin);
+}
+
+void Board_ButtonEnableEdgeInterrupt(BoardEventHandler onEdge)
+{
+    ASSERT(buttonReady);
+    Exti_Configure(buttonPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onEdge);
+}
+
+void Board_EncoderInit(void)
+{
+    // SYSCFG: EXTI port selection (EXTICR)
+    Board_EnableClocks(RCC_AHB1ENR_GPIOEEN, 0U, RCC_APB2ENR_SYSCFGEN);
     Gpio_Configure(encoderAPin, GPIO_INPUT, GPIO_PULL_UP, 0U);
     Gpio_Configure(encoderBPin, GPIO_INPUT, GPIO_PULL_UP, 0U);
+
+    encoderReady = true;
+}
+
+void Board_EncoderEnableInterrupt(BoardEventHandler onChange)
+{
+    ASSERT(encoderReady);
+
+    // Lines 7 and 8 share the EXTI9_5 vector
+    Exti_Configure(encoderAPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
+    Exti_Configure(encoderBPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
+}
+
+bool Board_EncoderChannelAIsHigh(void)
+{
+    ASSERT(encoderReady);
+    return Gpio_Read(encoderAPin);
+}
+
+bool Board_EncoderChannelBIsHigh(void)
+{
+    ASSERT(encoderReady);
+    return Gpio_Read(encoderBPin);
+}
+
+void Board_StartPeriodicEvent(uint32_t periodMs, BoardEventHandler onPeriod)
+{
+    Board_EnableClocks(0U, RCC_APB1ENR_TIM2EN, 0U);
+    Timer_StartPeriodic(PERIODIC_TIMER, periodMs, BOARD_EVENT_IRQ_PRIORITY, onPeriod);
+}
+
+// Arguments: bits to add to AHB1ENR, APB1ENR and APB2ENR (0 = nothing)
+static void Board_EnableClocks(uint32_t ahb1, uint32_t apb1, uint32_t apb2)
+{
+    RCC->AHB1ENR |= ahb1;
+    RCC->APB1ENR |= apb1;
+    RCC->APB2ENR |= apb2;
+
+    // STM32F4 errata: the peripheral clock becomes active 2 bus cycles
+    // after the enable bit is set, so an access right after it can be lost.
+    // Reading the register back is the documented workaround
+    // (HAL does the same in every __HAL_RCC_xxx_CLK_ENABLE()).
+    (void)RCC->AHB1ENR;
+    (void)RCC->APB1ENR;
+    (void)RCC->APB2ENR;
+}
+
+// A debugger "core reset" restarts the CPU but leaves peripherals configured
+// by the previous run. Resetting them guarantees their documented reset
+// state, so drivers do not depend on what ran before - possibly another
+// application. Works with the peripheral clocks off.
+// GPIO ports are not reset: GPIOA also carries the SWD pins (PA13/PA14),
+// and Gpio_Configure() sets every field of the pins it touches anyway.
+// SYSCFG/EXTI are not reset either: Exti_Configure() rewrites its line.
+static void Board_ResetPeripherals(void)
+{
+    uint32_t apb1 = RCC_APB1RSTR_TIM2RST | RCC_APB1RSTR_TIM4RST | RCC_APB1RSTR_TIM5RST;
+
+    RCC->APB1RSTR |= apb1;
+    RCC->APB1RSTR &= ~apb1;
+
+    // A circular stream left running would keep writing into TIM4 CCRx
+    RCC->AHB1RSTR |= RCC_AHB1RSTR_DMA1RST;
+    RCC->AHB1RSTR &= ~RCC_AHB1RSTR_DMA1RST;
 }

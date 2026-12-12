@@ -2,15 +2,26 @@
 # with STM32CubeIDE. CubeIDE keeps its own managed build in Debug/ - the two
 # builds are independent.
 #
-#   make           build build/GPT_GPIO.elf
+#   make           build build/Sandbox.elf (the default application)
+#   make APP=Clock build build/Clock.elf: any folder of Applications/ works
 #   make lcd_diag  build build/lcd_diag.elf (display test, Tools/lcd_diag)
 #   make clean     remove build/
 #
-# New .c files in the folders below are picked up automatically.
-# A new source FOLDER must be added to SRC_DIRS and INCLUDE_DIRS here,
+# One firmware = one application + the shared folders below. Applications do not
+# see each other, so each has its own main().
+#
+# New .c files and new applications are picked up automatically.
+# A new SHARED folder must be added to SRC_DIRS and INCLUDE_DIRS here,
 # and also to the CubeIDE project settings and .vscode/settings.json.
 
-TARGET    := GPT_GPIO
+# VS Code tasks pass it from "stm32.app" in .vscode/settings.json
+APP ?= Sandbox
+
+ifeq ($(wildcard Applications/$(APP)/main.c),)
+$(error No Applications/$(APP)/main.c. Available: $(notdir $(patsubst %/main.c,%,$(wildcard Applications/*/main.c))))
+endif
+
+TARGET    := $(APP)
 BUILD_DIR := build
 
 # Directory with arm-none-eabi-* tools; empty means "take them from PATH".
@@ -21,15 +32,16 @@ CC     := $(PREFIX)gcc
 SIZE   := $(PREFIX)size
 
 SRC_DIRS := \
-    Application \
+    Applications/$(APP) \
     Components \
     BoardSupport \
     Peripherals \
     Core/Src \
     Drivers/STM32F4xx_HAL_Driver/Src
 
+# No application folder here: its own headers are found next to its .c files,
+# and shared code must not include them
 INCLUDE_DIRS := \
-    Application \
     Components \
     BoardSupport \
     Peripherals \
