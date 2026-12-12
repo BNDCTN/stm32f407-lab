@@ -121,5 +121,5 @@ exti.c:   EXTI0_IRQHandler → очистити PR → callbacks[0]()  →  OnBu
 
 ## CubeMX
 
-`GPT_GPIO.ioc` лишився лише для довідки (pinout). **Не запускай Generate Code**:
+`stm32f407-lab.ioc` лишився лише для довідки (pinout). **Не запускай Generate Code**:
 CubeMX створить `Core/Src/main.c` (буде друга `main`) і поверне USB.
