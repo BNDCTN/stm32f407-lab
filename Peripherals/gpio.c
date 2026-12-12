@@ -7,11 +7,14 @@
 #include "fault.h"
 
 void Gpio_Configure(GpioPin pin, GpioMode mode, GpioPull pull,
+                    GpioOutputType outputType, GpioSpeed speed,
                     uint8_t alternateFunction)
 {
     // pin >= 16 would make the shifts below undefined behaviour
     ASSERT(pin.port != 0);
     ASSERT(pin.pin < 16U);
+    ASSERT(outputType <= GPIO_OPEN_DRAIN);
+    ASSERT(speed <= GPIO_SPEED_VERY_HIGH);
     ASSERT(alternateFunction < 16U);
 
     GPIO_TypeDef *gpio = pin.port;
@@ -27,11 +30,13 @@ void Gpio_Configure(GpioPin pin, GpioMode mode, GpioPull pull,
         gpio->AFR[afrIndex] |= (uint32_t)alternateFunction << afrShift;
     }
 
-    // Push-pull
+    // Output type
     gpio->OTYPER &= ~BIT(pin.pin);
+    gpio->OTYPER |= (uint32_t)outputType << pin.pin;
 
-    // Low speed
+    // Output speed
     gpio->OSPEEDR &= ~(3UL << fieldShift);
+    gpio->OSPEEDR |= (uint32_t)speed << fieldShift;
 
     // Pull-up / pull-down
     gpio->PUPDR &= ~(3UL << fieldShift);

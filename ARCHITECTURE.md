@@ -1,125 +1,139 @@
-# Архітектура проєкту
+# Project architecture
 
-## Шари
+## Layers
 
 ```
-Applications/   Sandbox, Clock               окремі програми: main.c, контролери
+Applications/   Sandbox, Clock               separate programs: main.c, wiring.c, controllers
     │
     ▼
-Components/     button, led_fx               багаторазові «цеглинки», не знають про плату
+Components/     button, ssd1306, font5x7     reusable building blocks, know nothing about the board
     │
-BoardSupport/   board                        що де підключено на STM32F407G-DISC1
-    │
-    ▼
-Peripherals/    gpio, pwm, tick              робота з регістрами периферії STM32
+BoardSupport/   board                        what is soldered on the STM32F407G-DISC1
     │
     ▼
-Core/           startup, system, fault       платформа: старт, тактування, збої
-Drivers/        CMSIS, HAL                   код від ST, не редагуємо
+Peripherals/    gpio, pwm, i2c, rcc...       work with the STM32 peripheral registers
+    │
+    ▼
+Core/           startup, system, fault       platform: startup, clocks, faults
+Drivers/        CMSIS, HAL                   ST code, not edited
 ```
 
-**Правило залежностей:** модуль підключає лише заголовки шарів під собою.
+**Dependency rule:** a module includes only headers of the layers below it.
 
-- `Applications/X` → `Components`, `BoardSupport`, `tick.h` (але не інший застосунок)
-- `Components` → нічого, крім `fault.h` (навіть плати не бачить)
+- `Applications/X` → `Components`, `BoardSupport`, `tick.h` (but never another application)
+- `Applications/X/wiring.c` → also `Peripherals`: the only application file that sees pins and registers
+- `Components` → nothing except `fault.h` (not even the board)
 - `BoardSupport` → `Peripherals`
 - `Peripherals` → CMSIS (`stm32f407xx.h`)
-- `fault.h` (`ASSERT`) можна підключати з будь-якого шару
+- `fault.h` (`ASSERT`) may be included from any layer
 
-`stm32f407xx.h` з'являється лише в `Peripherals/`, `BoardSupport/` і `Core/`.
+`stm32f407xx.h` appears only in `Peripherals/`, `BoardSupport/`, `Core/` and the `wiring.c` of an application.
 
-**Як нижній шар повідомляє верхній про подію (переривання):** через **callback**.
-Верхній шар передає вниз покажчик на свою функцію, і нижній викликає її, не знаючи,
-чия вона. Так `exti.c` викликає код застосунку, не підключаючи його заголовків:
+**How a lower layer reports an event (interrupt) to the upper one:** through a **callback**.
+The upper layer passes down a pointer to its function, and the lower layer calls it without
+knowing whose it is. This is how `exti.c` calls application code without including its headers:
 
 ```
 main.c:   Board_ButtonEnableEdgeInterrupt(OnButtonEdge);
 board.c:  Exti_Configure(buttonPin, EXTI_EDGE_BOTH, prio, onEdge);
-exti.c:   EXTI0_IRQHandler → очистити PR → callbacks[0]()  →  OnButtonEdge()
+exti.c:   EXTI0_IRQHandler → clear PR → callbacks[0]()  →  OnButtonEdge()
 ```
 
-## Застосунки і плата
+**How a component reaches the hardware:** the same way, through a function it was given. `ssd1306.c` prepares the bytes for the display but does not know that they travel over I2C:
 
-Одна прошивка = **один** застосунок з `Applications/` + спільні шари. Застосунки не бачать одне одного, тож у кожного свій `main()`.
+```
+main.c:     Ssd1306_Init(&display, Wiring_DisplayWrite);
+ssd1306.c:  oled->write(framebuffer, size)
+wiring.c:   Wiring_DisplayWrite → I2c_Write(I2C1, 0x3C, ...)    pins, address, speed
+i2c.c:      START, address, bytes, STOP                         registers
+```
 
-**Новий застосунок:** створи `Applications/Назва/main.c` і впиши назву в `stm32.app` у `.vscode/settings.json`. Build, Flash і F5 працюватимуть із ним.
+## Applications and the board
 
-`BoardSupport` один на всіх, бо плата одна:
+One firmware = **one** application from `Applications/` + the shared layers. Applications do not see each other, so each has its own `main()`.
 
-- **`board.c` знає, *як* увімкнути частину плати:** піни, таймери, тактування.
-- **`main.c` вирішує, *що* вмикати:** спершу `Board_Init()` (обов'язкова основа), далі лише потрібні `Board_LedInit()`, `Board_ButtonInit()`, `Board_EncoderInit()`.
-- Нова залізяка додається в `board.c` так само: свій рядок з пінами і своя `Board_XxxInit()`. Усі піни в одному файлі, тож конфлікт видно одразу.
-- Виклик функції до її `Init` зупиняє програму через `ASSERT`. Інакше запис у нетактовану периферію мовчки ігнорувався б.
+**New application:** create `Applications/Name/main.c` (and `wiring.c` if something is connected to the board) and put the name into `stm32.app` in `.vscode/settings.json`. Build, Flash and F5 will work with it.
 
-## Переривання
+There is one `BoardSupport` for everyone because there is one board. What is connected by hand is different in every application:
 
-- Обробник (`*_IRQHandler`) живе в модулі, що володіє периферією (`tick.c`, `exti.c`, `timer.c`).
-- Назва має **точно** збігатися з вектором у startup-файлі, інакше переривання мовчки піде в `Default_Handler`.
-- Прапорець очищається на **початку** обробника. Для `rc_w1` (`EXTI->PR`) і `rc_w0` (`TIMx->SR`) використовується пряме присвоєння `=`, а не `|=` чи `&=`.
-- Callback виконується в контексті переривання, тому має бути коротким. Чекати в ньому не можна: debounce робиться через час останнього фронту (`Button_OnEdge`), а не через затримку.
-- **Усі події плати мають один пріоритет** (`BOARD_EVENT_IRQ_PRIORITY`). Обробники з однаковим пріоритетом не перебивають один одного, тож дані, які змінюють лише вони (стан `LightController`), не потребують блокувань.
-- Якщо дані спільні з `main` (код поза перериванням), вони мають бути `volatile`, а складні оновлення треба захищати, бо переривання може прийти посеред них.
+- **`board.c` knows *how* to switch on what is soldered:** the LEDs and button B1. It changes only if the board changes.
+- **`wiring.c` knows *what is connected by hand*:** the display in Clock, the encoder and the LED on PA1 in Sandbox. The connection table is in `wiring.h`. Other applications do not see it, so the pins can be changed freely.
+- **`main.c` decides *what* to switch on:** first `Board_Init()` (the mandatory base), then only the `Board_LedInit()`, `Board_ButtonInit()` and `Wiring_XxxInit()` it needs.
+- A new hand-connected part goes into `wiring.c`: its pins and its own `Wiring_XxxInit()` (clocks, reset, `Gpio_Configure`, driver).
+- Before taking a pin or a timer in `wiring.c`, check that `board.c` does not use it: LEDs - PD12-PD15 and TIM4, button - PA0, periodic event - TIM2. The compiler will not notice a conflict.
+- Calling a function before its `Init` stops the program through `ASSERT`. Otherwise a write to a peripheral without a clock would be silently ignored.
 
-## Куди класти новий код
+## Interrupts
 
-Спитай себе:
+- A handler (`*_IRQHandler`) lives in the module that owns the peripheral (`tick.c`, `exti.c`, `timer.c`).
+- Its name must match the vector in the startup file **exactly**, otherwise the interrupt silently goes to `Default_Handler`.
+- The flag is cleared at the **start** of the handler. `rc_w1` (`EXTI->PR`) and `rc_w0` (`TIMx->SR`) flags are written with a plain `=`, not with `|=` or `&=`.
+- A callback runs in interrupt context, so it must be short. It must not wait: debouncing uses the time of the last edge (`Button_OnEdge`), not a delay.
+- **All board events have the same priority** (`BOARD_EVENT_IRQ_PRIORITY`, used by `wiring.c` too). Handlers with equal priority do not preempt each other, so data changed only by them (the state of `LightController`) needs no locking.
+- Data shared with `main` (code outside interrupts) must be `volatile`, and multi-step updates must be protected, because an interrupt can come in the middle of them.
 
-| Питання | Так → |
+## Where to put new code
+
+Ask yourself:
+
+| Question | Yes → |
 |---|---|
-| Це правило поведінки саме цього пристрою? («довге натискання вимикає») | `Applications/X/`, у контролер |
-| Це корисно в будь-якому проєкті й не потребує заліза? (debounce, ефект, фільтр) | `Components/` |
-| Це знання «що до чого підключено на платі»? | `BoardSupport/` |
-| Це робота з регістрами периферії мікроконтролера? | `Peripherals/` |
+| Is it a behaviour rule of this particular device? ("a long press switches it off") | `Applications/X/`, in a controller |
+| Is it useful in any project and needs no hardware? (debounce, effect, filter) | `Components/` |
+| Is it soldered on the board? | `BoardSupport/` |
+| Is it connected by hand for this project? | `Applications/X/wiring.c` |
+| Does it work with the registers of a microcontroller peripheral? | `Peripherals/` |
 
-## Ролі в застосунку
+## Roles in an application
 
-- **`main.c`** — точка складання: створює екземпляри компонентів, з'єднує входи з контролерами, крутить цикл. Сам нічого не вирішує.
-- **Контролер** (`*_controller`) — вирішує, що робити у відповідь на подію, і командує компонентами та платою.
+- **`main.c`** - the composition root: creates component instances, connects inputs to controllers, runs the loop. Makes no decisions itself.
+- **Controller** (`*_controller`) - decides what to do in response to an event and commands the components and the board.
 
-## Правила для компонентів
+## Rules for components
 
-1. Не знає про продукт: жодних «режимів пристрою».
-2. Отримує дані ззовні (`Button_OnEdge(&button, nowMs, rawPressed)`) і сам по них не ходить.
-3. Стан зберігається в структурі, яку створює викликач, тож можна мати кілька екземплярів.
-4. Налаштовується параметрами `*_Init()`, а не правкою коду.
+1. Knows nothing about the product: no "device modes".
+2. Receives data from outside (`Button_OnEdge(&button, nowMs, rawPressed)`) and does not fetch it.
+3. Keeps its state in a structure created by the caller, so there can be several instances.
+4. Is configured by the parameters of `*_Init()`, not by editing the code.
 
-## Правила для драйверів периферії
+## Rules for peripheral drivers
 
-- Абстракція має **приховувати складність** (розрахунок PSC, поля AFR), а не лише давати назву одному регістру.
-- Контракт (які таймери, канали, порядок викликів) описується в `.h`.
-- Тактування периферії вмикає `BoardSupport`, а не драйвер.
+- An abstraction must **hide complexity** (PSC calculation, AFR fields), not just give a name to one register.
+- The contract (which timers, channels, call order) is described in the `.h`.
+- The peripheral clock is enabled by the code that knows the wiring (`board.c` or `wiring.c`, through `Rcc_EnableClocks()`), not by the driver.
 
-## Помилки
+## Errors
 
-- `ASSERT(умова)` — для помилок програміста (неправильні аргументи, неможлива конфігурація). Під дебагером зупиняє програму на місці збою, а `assertFile` і `assertLine` показують, де саме.
-- Ніколи не пиши в `ASSERT` вираз із побічною дією.
-- Fault-хендлери (HardFault тощо) лежать у `Core/Src/fault.c`.
+- `ASSERT(condition)` is for programmer errors (wrong arguments, impossible configuration). Under a debugger it stops the program where the failure happened, and `assertFile` and `assertLine` show the exact place.
+- Never put an expression with a side effect into `ASSERT`.
+- A hardware failure (the display did not answer, a wire came off) is not a programmer error. Such a function returns `false`, and the application decides what to do next. Never wait for a flag without a timeout.
+- Fault handlers (HardFault and others) are in `Core/Src/fault.c`.
 
-## Чого не робити, поки немає потреби
+## What not to do until it is needed
 
-- Обгортки на один рядок (`Rcc_EnableGpioD()`).
-- Покажчики на функції чи «класи» там, де реалізація одна.
-- Планувальник або RTOS для двох-трьох періодичних задач.
+- One-line wrappers (`Rcc_EnableGpioD()`).
+- Function pointers or "classes" where they do not remove a dependency between layers.
+- A scheduler or an RTOS for two or three periodic tasks.
 
-Новий шар чи абстракція з'являються, коли складність повторюється вдруге
-або коли помилку в ній легко зробити й важко знайти.
+A new layer or abstraction appears when the same complexity shows up for the second time,
+or when a mistake in it is easy to make and hard to find.
 
-## Збірка
+## Build
 
-Дві незалежні збірки з однаковими прапорцями:
+Two independent builds with the same flags:
 
-- **CubeIDE**: керована збірка в `Debug/` і `Release/`. Налаштована лише на `Sandbox`.
-- **VS Code**: `Makefile`, результат у `build/<застосунок>.elf`. Ctrl+Shift+B збирає застосунок, вказаний у `stm32.app`, задача `Flash` прошиває плату, F5 запускає дебаг (потрібне розширення Cortex-Debug).
+- **CubeIDE**: managed build in `Debug/` and `Release/`. Configured for `Sandbox` only.
+- **VS Code**: `Makefile`, the result is `build/<application>.elf`. Ctrl+Shift+B builds the application selected by `stm32.app` and writes it to the board (the `Flash` task), the `Build` task only builds, F5 starts debugging (needs the Cortex-Debug extension).
 
-Новий `.c` у наявній теці підхоплюється автоматично. **Нову спільну теку** (не застосунок) треба додати в трьох місцях:
+A new `.c` in an existing folder is picked up automatically. A **new shared folder** (not an application) must be added in three places:
 
-1. CubeIDE: Properties → C/C++ General → Paths and Symbols (Includes і Source Location);
-2. `Makefile`: `SRC_DIRS` і `INCLUDE_DIRS`;
+1. CubeIDE: Properties → C/C++ General → Paths and Symbols (Includes and Source Location);
+2. `Makefile`: `SRC_DIRS` and `INCLUDE_DIRS`;
 3. `.vscode/settings.json`: `C_Cpp.default.includePath`.
 
-Шляхи до інструментів ST зібрані в `.vscode/settings.json` (`stm32.*`). Після оновлення CubeIDE номери версій у назвах тек зміняться, і виправити їх треба лише там.
+Paths to the ST tools are collected in `.vscode/settings.json` (`stm32.*`). After a CubeIDE update the version numbers in the folder names change, and this is the only place to fix them.
 
 ## CubeMX
 
-`stm32f407-lab.ioc` лишився лише для довідки (pinout). **Не запускай Generate Code**:
-CubeMX створить `Core/Src/main.c` (буде друга `main`) і поверне USB.
+`stm32f407-lab.ioc` is kept only for reference (pinout). **Do not run Generate Code**:
+CubeMX would create `Core/Src/main.c` (a second `main`) and bring USB back.

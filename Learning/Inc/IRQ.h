@@ -1,7 +1,7 @@
 /*
  * IRQ.h
  *
- *  Created on: 26 трав. 2026 р.
+ *  Created on: 26 May 2026
  *      Author: srhii
  */
 

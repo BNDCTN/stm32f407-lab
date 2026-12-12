@@ -1,7 +1,7 @@
 /*
  * GPIO.h
  *
- *  Created on: 20 трав. 2026 р.
+ *  Created on: 20 May 2026
  *      Author: srhii
  */
 

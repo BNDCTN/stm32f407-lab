@@ -10,7 +10,7 @@
  *   - a button press toggles the breathing animation of the on-board LEDs;
  *   - every start of the animation begins from dark;
  *   - while the animation is off, the on-board LEDs are dark;
- *   - the external LED is a dimmer: steady brightness set by the encoder,
+ *   - the LED wired to PA1 is a dimmer: steady brightness set by the encoder,
  *     the button does not touch it.
  */
 

@@ -1,7 +1,7 @@
 /*
  * TIM.h
  *
- *  Created on: 1 черв. 2026 р.
+ *  Created on: 1 Jun 2026
  *      Author: srhii
  */
 

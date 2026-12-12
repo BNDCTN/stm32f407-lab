@@ -18,6 +18,7 @@
 #include "button.h"
 #include "encoder.h"
 #include "light_controller.h"
+#include "wiring.h"
 
 #define BUTTON_DEBOUNCE_MS        20U   // quiet time that separates two presses
 #define LIGHT_UPDATE_PERIOD_MS    10U
@@ -36,17 +37,18 @@ int main(void)
     Board_Init();
     Board_LedInit();
     Board_ButtonInit();
-    Board_EncoderInit();
+    Wiring_DimmerLedInit();
+    Wiring_EncoderInit();
 
     Button_Init(&userButton, BUTTON_DEBOUNCE_MS);
-    Encoder_Init(&dimmerEncoder, Board_EncoderChannelAIsHigh(),
-                 Board_EncoderChannelBIsHigh());
+    Encoder_Init(&dimmerEncoder, Wiring_EncoderChannelAIsHigh(),
+                 Wiring_EncoderChannelBIsHigh());
     LightController_Init();
 
     // Events start last: everything they use is initialised by now
     Board_StartPeriodicEvent(LIGHT_UPDATE_PERIOD_MS, OnLightPeriod);
     Board_ButtonEnableEdgeInterrupt(OnButtonEdge);
-    Board_EncoderEnableInterrupt(OnEncoderChange);
+    Wiring_EncoderEnableInterrupt(OnEncoderChange);
 
     for (uint16_t i = 0U; i < PATTERN_LENGTH; i++) {
         brightness[i] = i / 10U;
@@ -68,8 +70,8 @@ static void OnButtonEdge(void)
 
 static void OnEncoderChange(void)
 {
-    int8_t step = Encoder_Update(&dimmerEncoder, Board_EncoderChannelAIsHigh(),
-                                 Board_EncoderChannelBIsHigh());
+    int8_t step = Encoder_Update(&dimmerEncoder, Wiring_EncoderChannelAIsHigh(),
+                                 Wiring_EncoderChannelBIsHigh());
 
     if (step != 0) {
         LightController_OnDimmerTurn(step);

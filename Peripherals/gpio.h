@@ -36,9 +36,26 @@ typedef enum {
     GPIO_PULL_DOWN = 2U
 } GpioPull;
 
-// Configures a pin as push-pull, low speed.
+// Values match the OTYPER bit encoding
+typedef enum {
+    GPIO_PUSH_PULL  = 0U,
+    GPIO_OPEN_DRAIN = 1U
+} GpioOutputType;
+
+// Values match the OSPEEDR bit encoding
+typedef enum {
+    GPIO_SPEED_LOW       = 0U,
+    GPIO_SPEED_MEDIUM    = 1U,
+    GPIO_SPEED_HIGH      = 2U,
+    GPIO_SPEED_VERY_HIGH = 3U
+} GpioSpeed;
+
+// Sets every field of the pin, nothing is kept from its previous configuration.
+// outputType and speed matter only for GPIO_OUTPUT and GPIO_ALTERNATE: for an
+// input pass GPIO_PUSH_PULL, GPIO_SPEED_LOW (the reset values).
 // alternateFunction (AF0..AF15) is used only in GPIO_ALTERNATE mode.
 void Gpio_Configure(GpioPin pin, GpioMode mode, GpioPull pull,
+                    GpioOutputType outputType, GpioSpeed speed,
                     uint8_t alternateFunction);
 
 bool Gpio_Read(GpioPin pin);

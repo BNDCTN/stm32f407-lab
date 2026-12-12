@@ -1,7 +1,7 @@
 /*
  * bit_utils.h
  *
- *  Created on: 24 лист. 2026 р.
+ *  Created on: 24 Nov 2026
  *      Author: srhii
  */
 

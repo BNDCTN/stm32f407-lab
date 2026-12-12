@@ -1,5 +1,7 @@
 {
-    // Ctrl+Shift+B runs "Build". Other tasks: Terminal -> Run Task...
+    // Ctrl+Shift+B runs "Flash": build, write to the board, restart.
+    // Stop the debug session first: it holds the ST-LINK.
+    // Other tasks (Build only, Clean...): Terminal -> Run Task...
     "version": "2.0.0",
     "options": {
         "env": {
@@ -14,7 +16,7 @@
             "command": "${config:stm32.makeBin}/make.exe",
             "detail": "Builds the application selected by stm32.app in .vscode/settings.json",
             "args": ["-j8", "APP=${config:stm32.app}", "TOOLCHAIN_BIN=${config:stm32.toolchainBin}"],
-            "group": { "kind": "build", "isDefault": true },
+            "group": "build",
             "problemMatcher": {
                 "base": "$gcc",
                 "fileLocation": ["relative", "${workspaceFolder}"]
@@ -30,6 +32,7 @@
         {
             "label": "Flash",
             "detail": "Build the selected application (stm32.app), write it to the board via ST-LINK and restart it",
+            "group": { "kind": "build", "isDefault": true },
             "type": "process",
             "command": "${config:stm32.programmerBin}/STM32_Programmer_CLI.exe",
             "args": ["-c", "port=SWD", "-w", "build/${config:stm32.app}.elf", "-v", "-rst"],

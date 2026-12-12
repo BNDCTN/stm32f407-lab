@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "timer.h"
+#include "rcc.h"
 #include "fault.h"
 
 #define TIMER_COUNT_HZ      10000U  // counter runs at 0.1 ms per tick
@@ -29,12 +30,10 @@ static void Timer_HandleUpdate(TIM_TypeDef *tim, TimerIndex index);
 uint32_t Timer_GetApb1ClockHz(void)
 {
     // Timer clock = PCLK1 if the APB1 prescaler is 1, otherwise 2 * PCLK1
-    // (RM0090, clock tree). Relies on SystemCoreClock being up to date.
-    uint32_t prescalerBits = (RCC->CFGR & RCC_CFGR_PPRE1) >> RCC_CFGR_PPRE1_Pos;
-    uint32_t divShift = APBPrescTable[prescalerBits];
-    uint32_t pclk1Hz = SystemCoreClock >> divShift;
+    // (RM0090, clock tree). SystemCoreClock is HCLK, the prescaler input.
+    uint32_t pclk1Hz = Rcc_GetPclk1Hz();
 
-    return (divShift == 0U) ? pclk1Hz : pclk1Hz * 2U;
+    return (pclk1Hz == SystemCoreClock) ? pclk1Hz : pclk1Hz * 2U;
 }
 
 void Timer_StartPeriodic(TIM_TypeDef *tim, uint32_t periodMs, uint32_t priority,

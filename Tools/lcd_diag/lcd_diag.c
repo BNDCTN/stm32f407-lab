@@ -177,7 +177,8 @@ static uint32_t Lcd_Read(uint8_t command, uint32_t bits, bool dummyClock, bool d
     PIN_LOW(pinCs);
     Lcd_WriteBits(command, 8U);
 
-    Gpio_Configure(pinSda, GPIO_INPUT, GPIO_PULL_DOWN, 0U);
+    Gpio_Configure(pinSda, GPIO_INPUT, GPIO_PULL_DOWN,
+                   GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
     if (dcHighForAnswer) {
         PIN_HIGH(pinDc);
     }
@@ -195,7 +196,8 @@ static uint32_t Lcd_Read(uint8_t command, uint32_t bits, bool dummyClock, bool d
     }
 
     PIN_HIGH(pinCs);
-    Gpio_Configure(pinSda, GPIO_OUTPUT, GPIO_PULL_NONE, 0U);
+    Gpio_Configure(pinSda, GPIO_OUTPUT, GPIO_PULL_NONE,
+                   GPIO_PUSH_PULL, GPIO_SPEED_MEDIUM, 0U);
 
     return value;
 }
@@ -295,16 +297,16 @@ static void Diag_InitPins(void)
     PIN_LOW(pinRes);
     PIN_LOW(pinBlk);
 
-    const GpioPin outputs[] = { pinScl, pinSda, pinRes, pinDc, pinCs, pinBlk,
+    // The two bus wires switch fast: with low speed (2 MHz) their edges get round
+    Gpio_Configure(pinScl, GPIO_OUTPUT, GPIO_PULL_NONE, GPIO_PUSH_PULL, GPIO_SPEED_MEDIUM, 0U);
+    Gpio_Configure(pinSda, GPIO_OUTPUT, GPIO_PULL_NONE, GPIO_PUSH_PULL, GPIO_SPEED_MEDIUM, 0U);
+
+    const GpioPin outputs[] = { pinRes, pinDc, pinCs, pinBlk,
                                 ledGreen, ledOrange, ledRed, ledBlue };
     for (uint32_t i = 0U; i < sizeof(outputs) / sizeof(outputs[0]); i++) {
-        Gpio_Configure(outputs[i], GPIO_OUTPUT, GPIO_PULL_NONE, 0U);
+        Gpio_Configure(outputs[i], GPIO_OUTPUT, GPIO_PULL_NONE,
+                       GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
     }
-
-    // Gpio_Configure() leaves low speed (2 MHz): enough for the slow control
-    // pins, but SCL/SDA edges get round. Medium speed for the two bus wires.
-    GPIOB->OSPEEDR = (GPIOB->OSPEEDR & ~((3UL << (13U * 2U)) | (3UL << (15U * 2U))))
-                   | (1UL << (13U * 2U)) | (1UL << (15U * 2U));
 }
 
 static void Lcd_HardwareReset(void)

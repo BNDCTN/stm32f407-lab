@@ -1,7 +1,7 @@
 /*
  * NVIC.h
  *
- *  Created on: 28 трав. 2026 р.
+ *  Created on: 28 May 2026
  *      Author: srhii
  */
 

@@ -7,6 +7,7 @@
 #include "light_controller.h"
 #include "led_fx.h"
 #include "board.h"
+#include "wiring.h"
 
 typedef struct {
     BoardLed led;
@@ -23,8 +24,7 @@ static const BreathingLed breathingLeds[] = {
 
 #define BREATHING_LED_COUNT (sizeof(breathingLeds) / sizeof(breathingLeds[0]))
 
-// LED with a steady, user-set brightness: not part of the animation
-#define DIMMER_LED            BOARD_LED_EXTERNAL
+// Dimmer LED: steady, user-set brightness, not part of the animation
 #define DIMMER_DEFAULT_LEVEL  500U
 #define DIMMER_LEVEL_PER_STEP 50U   // 20 encoder steps from dark to full
 
@@ -44,7 +44,7 @@ void LightController_Init(void)
     LightController_BreathingDark();
 
     dimmerLevel = DIMMER_DEFAULT_LEVEL;
-    Board_LedSetLevel(DIMMER_LED, dimmerLevel);
+    Wiring_DimmerLedSetLevel(dimmerLevel);
 }
 
 void LightController_OnButtonPress(void)
@@ -66,7 +66,7 @@ void LightController_OnDimmerTurn(int32_t steps)
     }
 
     dimmerLevel = (uint16_t)level;
-    Board_LedSetLevel(DIMMER_LED, dimmerLevel);
+    Wiring_DimmerLedSetLevel(dimmerLevel);
 }
 
 void LightController_Update(void)
