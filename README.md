@@ -1,0 +1,83 @@
+# stm32f407-lab
+
+Learning project for the **STM32F407G-DISC1** board. The drivers are written from scratch on top of the registers (CMSIS only, no HAL calls) to understand how the peripherals work.
+
+The repository holds several independent firmwares that share the same drivers.
+
+## Applications
+
+| Application | What it does | Connected by hand |
+|---|---|---|
+| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. | SSD1306 128x64 (I2C), DS3231 |
+| **Sandbox** | Button B1 switches the breathing animation of the on-board LEDs, a rotary encoder dims an external LED. | LED, rotary encoder |
+| **lcd_diag** | Stand-alone test of an ST7789 SPI display. Wiring and the meaning of the LEDs: [lcd_diag.c](Tools/lcd_diag/lcd_diag.c). | ST7789 display |
+
+### Clock: wiring
+
+| Module pin | Board |
+|---|---|
+| VCC (both modules) | 3V |
+| GND (both modules) | GND |
+| SCL (both modules) | PB8 |
+| SDA (both modules) | PB7 |
+| SQW (DS3231) | PE9 |
+
+The modules share one I2C bus and need pull-up resistors on SCL and SDA. Most modules already have them.
+
+**Setting the time:** put the current time into `initialTime` in [Clock/main.c](Applications/Clock/main.c) and flash the board. It is written only if the DS3231 reports that its time was lost: on the first start, or after it was left without both power and battery.
+
+**If something is wrong:**
+
+- The red LED is on: the display or the clock did not answer. Check the wires, the power and the I2C addresses (0x3C and 0x68).
+- The time is shown but does not change: check the SQW wire.
+
+### Sandbox: wiring
+
+| Part | Board |
+|---|---|
+| LED, through a resistor | PA1 |
+| Encoder A | PE7 |
+| Encoder B | PE8 |
+| Encoder common pin | GND |
+
+## Build and flash
+
+You need Windows, [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html) (its compiler, `make` and programmer are used) and VS Code with the C/C++ and Cortex-Debug extensions.
+
+1. Open the folder in VS Code and install the recommended extensions.
+2. In [.vscode/settings.json](.vscode/settings.json), correct the `stm32.*` paths and `C_Cpp.default.compilerPath` for your version of CubeIDE.
+3. In the same file, select the application: `"stm32.app": "Clock"` or `"Sandbox"`.
+4. Connect the board with the USB cable to the ST-LINK connector.
+
+| Action | How |
+|---|---|
+| Build, write to the board and restart it | `Ctrl+Shift+B` |
+| Debug | `F5` |
+| Build only, clean, flash `lcd_diag` | Terminal → Run Task... |
+
+Stop the debug session (`Shift+F5`) before flashing: it holds the ST-LINK.
+
+From a terminal, with `make` and `arm-none-eabi-gcc` in `PATH`:
+
+```
+make APP=Clock
+make APP=Sandbox
+make lcd_diag
+```
+
+The result is in `build/`.
+
+## Structure
+
+```
+Applications/   firmwares: main.c, wiring.c (what is connected by hand), controllers
+Components/     button, encoder, font, LED effects, SSD1306, DS3231: know nothing about the board
+BoardSupport/   what is soldered on the board: LEDs, button
+Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C
+Core/           startup code, system files, fault handling
+Drivers/        CMSIS and HAL from ST, not edited
+Tools/          stand-alone diagnostic firmware
+Learning/       old notes, not part of the build
+```
+
+The layers, the dependency rules and how to add an application or a driver are described in [ARCHITECTURE.md](ARCHITECTURE.md).
