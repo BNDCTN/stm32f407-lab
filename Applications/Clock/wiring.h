@@ -4,9 +4,13 @@
  * What is connected to the board by hand in this project.
  * What is soldered on the board is in board.h.
  *
- *   display module    board
- *   SCL               PB8
- *   SDA               PB7
+ *   SSD1306 display, DS3231 clock    board
+ *   SCL                              PB8
+ *   SDA                              PB7
+ *   SQW (DS3231 only)                PE9
+ *
+ * The read and write functions block until the transfer is done and return false
+ * if the device did not answer. Do not call them from event handlers (ASSERT).
  */
 
 #ifndef WIRING_H_
@@ -14,12 +18,21 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "board.h"
 
 // Call after Board_Init(). Occupies I2C1
-void Wiring_DisplayInit(void);
+void Wiring_DevicesInit(void);
 
-// Sends bytes to the display. Returns false if it did not answer.
-// Blocks until everything is sent. Not for event handlers (ASSERT).
 bool Wiring_DisplayWrite(const uint8_t *data, uint32_t size);
+
+// data: the register address, then the values
+bool Wiring_ClockWrite(const uint8_t *data, uint32_t size);
+
+// Reads size registers, starting with registerAddress
+bool Wiring_ClockRead(uint8_t registerAddress, uint8_t *data, uint32_t size);
+
+// Calls onTick once a second, right when the seconds change. Runs in interrupt
+// context: keep it short. Needs the 1 Hz square wave: Ds3231_EnableSquareWave()
+void Wiring_ClockEnableInterrupt(BoardEventHandler onTick);
 
 #endif /* WIRING_H_ */

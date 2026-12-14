@@ -3,41 +3,110 @@
  */
 
 #include "wiring.h"
+#include "bit_utils.h"
 #include "fault.h"
 #include "gpio.h"
+#include "exti.h"
 #include "i2c.h"
 #include "rcc.h"
+#include "tick.h"
 #include "stm32f407xx.h"
 
 #define GPIO_AF4_I2C1_2_3    4U
-#define DISPLAY_I2C          I2C1
-#define DISPLAY_I2C_BUS_HZ   400000U
+#define DEVICES_I2C          I2C1
+#define DEVICES_I2C_BUS_HZ   400000U
 #define DISPLAY_I2C_ADDRESS  0x3CU  // 7-bit, some modules have 0x3D
+#define CLOCK_I2C_ADDRESS    0x68U  // 7-bit, the DS3231 has no other
+#define BUS_RELEASE_CLOCKS   9U     // 8 data bits + acknowledge
 
+// One bus for the display and the clock.
 // Not PB6 and PB9: on this board they go to the audio codec
-static const GpioPin displaySclPin = { GPIOB, 8U };  // PB8 - I2C1_SCL
-static const GpioPin displaySdaPin = { GPIOB, 7U };  // PB7 - I2C1_SDA
+static const GpioPin sclPin = { GPIOB, 8U };  // PB8 - I2C1_SCL
+static const GpioPin sdaPin = { GPIOB, 7U };  // PB7 - I2C1_SDA
+static const GpioPin clockSqwPin = { GPIOE, 9U };  // PE9 - DS3231 INT/SQW, 1 Hz
 
-static bool displayReady = false;
+static bool devicesReady = false;
 
-void Wiring_DisplayInit(void)
+static void Wiring_ReleaseBus(void);
+static void Wiring_WaitMs(uint32_t ms);
+
+void Wiring_DevicesInit(void)
 {
-    Rcc_EnableClocks(RCC_AHB1ENR_GPIOBEN, RCC_APB1ENR_I2C1EN, 0U);
+    // SYSCFG: EXTI port selection (EXTICR)
+    Rcc_EnableClocks(
+        RCC_AHB1ENR_GPIOBEN | RCC_AHB1ENR_GPIOEEN,
+        RCC_APB1ENR_I2C1EN,
+        RCC_APB2ENR_SYSCFGEN
+    );
     Rcc_ResetApb1(RCC_APB1RSTR_I2C1RST);
+    Wiring_ReleaseBus();
 
-    // No internal pull-ups: the module has its own resistors
-    Gpio_Configure(displaySclPin, GPIO_ALTERNATE, GPIO_PULL_NONE,
+    // No internal pull-ups: the modules have their own resistors
+    Gpio_Configure(sclPin, GPIO_ALTERNATE, GPIO_PULL_NONE,
                    GPIO_OPEN_DRAIN, GPIO_SPEED_HIGH, GPIO_AF4_I2C1_2_3);
-    Gpio_Configure(displaySdaPin, GPIO_ALTERNATE, GPIO_PULL_NONE,
+    Gpio_Configure(sdaPin, GPIO_ALTERNATE, GPIO_PULL_NONE,
                    GPIO_OPEN_DRAIN, GPIO_SPEED_HIGH, GPIO_AF4_I2C1_2_3);
 
-    I2c_Init(DISPLAY_I2C, DISPLAY_I2C_BUS_HZ);
+    // SQW is open-drain: the clock only pulls it low, the pull-up makes it high
+    Gpio_Configure(clockSqwPin, GPIO_INPUT, GPIO_PULL_UP,
+                   GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
 
-    displayReady = true;
+    I2c_Init(DEVICES_I2C, DEVICES_I2C_BUS_HZ);
+
+    devicesReady = true;
 }
 
 bool Wiring_DisplayWrite(const uint8_t *data, uint32_t size)
 {
-    ASSERT(displayReady);
-    return I2c_Write(DISPLAY_I2C, DISPLAY_I2C_ADDRESS, data, size);
+    ASSERT(devicesReady);
+    return I2c_Write(DEVICES_I2C, DISPLAY_I2C_ADDRESS, data, size);
+}
+
+bool Wiring_ClockWrite(const uint8_t *data, uint32_t size)
+{
+    ASSERT(devicesReady);
+    return I2c_Write(DEVICES_I2C, CLOCK_I2C_ADDRESS, data, size);
+}
+
+bool Wiring_ClockRead(uint8_t registerAddress, uint8_t *data, uint32_t size)
+{
+    ASSERT(devicesReady);
+    return I2c_ReadBuffer(DEVICES_I2C, CLOCK_I2C_ADDRESS, registerAddress, data, size);
+}
+
+void Wiring_ClockEnableInterrupt(BoardEventHandler onTick)
+{
+    ASSERT(devicesReady);
+
+    // The DS3231 changes the seconds on the falling edge of SQW
+    Exti_Configure(clockSqwPin, EXTI_EDGE_FALLING, BOARD_EVENT_IRQ_PRIORITY, onTick);
+}
+
+// Reset or flashing can stop the CPU in the middle of a read. The device does not
+// know about it: it keeps SDA low and waits for the next clock, so the bus looks
+// busy until power-off. Clock pulses let it finish the byte and release SDA.
+static void Wiring_ReleaseBus(void)
+{
+    Gpio_Configure(sdaPin, GPIO_INPUT, GPIO_PULL_NONE,
+                   GPIO_OPEN_DRAIN, GPIO_SPEED_LOW, 0U);
+
+    sclPin.port->BSRR = BIT(sclPin.pin);               // high before it is an output
+    Gpio_Configure(sclPin, GPIO_OUTPUT, GPIO_PULL_NONE,
+                   GPIO_OPEN_DRAIN, GPIO_SPEED_LOW, 0U);
+
+    for (uint32_t i = 0U; i < BUS_RELEASE_CLOCKS && !Gpio_Read(sdaPin); i++) {
+        sclPin.port->BSRR = BIT(sclPin.pin + 16U);    // low
+        Wiring_WaitMs(1U);
+        sclPin.port->BSRR = BIT(sclPin.pin);          // high
+        Wiring_WaitMs(1U);
+    }
+}
+
+// At least ms
+static void Wiring_WaitMs(uint32_t ms)
+{
+    uint32_t startMs = Tick_GetMs();
+
+    while (Tick_GetMs() - startMs <= ms) {
+    }
 }

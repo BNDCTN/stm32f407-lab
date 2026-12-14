@@ -6,7 +6,7 @@
 Applications/   Sandbox, Clock               separate programs: main.c, wiring.c, controllers
     │
     ▼
-Components/     button, ssd1306, font5x7     reusable building blocks, know nothing about the board
+Components/     button, ssd1306, ds3231...   reusable building blocks, know nothing about the board
     │
 BoardSupport/   board                        what is soldered on the STM32F407G-DISC1
     │

@@ -1,19 +1,21 @@
 /*
  * i2c.h
  *
- * Blocking I2C master, transmit only.
- * Knows nothing about displays or sensors: it only sends bytes to an address.
+ * Blocking I2C master.
+ * Knows nothing about displays or sensors: it only moves bytes to and
+ * from an address.
  *
  * Hides: CCR/TRISE calculation for both speed modes, the order of SR1/SR2
- * accesses that clears the flags, NACK handling and timeouts.
+ * accesses that clears the flags, when to prepare NACK and STOP while reading,
+ * and timeouts.
  *
  * Contract:
  *   - The caller enables the I2C clock in RCC and configures SCL/SDA
  *     (alternate function, open-drain) before I2c_Init().
  *   - The bus needs pull-up resistors, usually they are on the module.
- *   - Timeouts use the system tick: call Tick_Init() first, and do not call
- *     I2c_Write() from an interrupt (ASSERT).
- *   - Not supported: reading, 10-bit addresses, several masters, DMA.
+ *   - Timeouts use the system tick: call Tick_Init() first, and do not write
+ *     or read from an interrupt (ASSERT).
+ *   - Not supported: 10-bit addresses, several masters, DMA.
  */
 
 #ifndef I2C_H_
@@ -33,5 +35,15 @@ void I2c_Init(I2C_TypeDef *i2c, uint32_t busHz);
 // Returns false if the device did not answer or the bus is stuck.
 bool I2c_Write(I2C_TypeDef *i2c, uint8_t deviceAddress,
                const uint8_t *data, uint32_t size);
+
+// Reads size bytes from the registers of the device, starting with registerAddress.
+// The device must move to the next register by itself, as most of them do.
+// Returns false like I2c_Write(); the buffer may then be partly filled.
+bool I2c_ReadBuffer(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                    uint8_t registerAddress, uint8_t *data, uint32_t size);
+
+// The same for one register
+bool I2c_ReadRegister(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                      uint8_t registerAddress, uint8_t *data);
 
 #endif /* I2C_H_ */

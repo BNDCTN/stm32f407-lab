@@ -2,6 +2,7 @@
  * board.c
  */
 
+#include <stddef.h>
 #include "board.h"
 #include "gpio.h"
 #include "pwm.h"
@@ -93,6 +94,28 @@ void Board_LedStartPattern(BoardLed led, const uint16_t *levels, uint16_t count)
 
     Dma_StartToPeripheral(&ledPatternDma, duty, levels, count);
     Pwm_EnableDmaRequest(LED_TIMER);
+}
+
+void Board_SleepUntil(volatile bool *flag)
+{
+    ASSERT(flag != NULL);
+    ASSERT(__get_IPSR() == 0U);
+    ASSERT(__get_PRIMASK() == 0U);
+
+    // Interrupts are off between the check and WFI: otherwise one that comes in
+    // between would be missed until the next wake-up. A pending interrupt still
+    // wakes WFI, and its handler runs as soon as interrupts are enabled again.
+    __disable_irq();
+
+    while (!*flag) {
+        __WFI();
+        __enable_irq();
+        __ISB();            // the pending handler runs here, before the next line
+        __disable_irq();
+    }
+
+    *flag = false;
+    __enable_irq();
 }
 
 void Board_ButtonInit(void)

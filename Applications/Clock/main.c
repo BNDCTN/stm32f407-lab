@@ -1,48 +1,135 @@
 /*
  * main.c - Clock
  *
- * Composition root: connects the display to its wiring and draws the screen.
- * The date and time are constants for now.
+ * Composition root: connects the display and the clock to their wiring
+ * and shows the current date and time.
  */
 
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 #include "board.h"
+#include "ds3231.h"
 #include "ssd1306.h"
 #include "wiring.h"
 
-static Ssd1306 display;
+#define CHAR_STEP       6U      // 5 pixels of a character + 1 empty
 
+static Ssd1306 display;
+static Ds3231 clock;
+static Ds3231DateTime now;
+
+static bool SetTimeIfLost(void);
 static bool DrawScreen(void);
-static void ShowDisplayError(void);
+static const char *WeekdayName(uint8_t weekday);
+static void ShowError(void);
+static void HandleClockInterrupt(void);
+
+// Set by the interrupt once a second, cleared by Board_SleepUntil().
+// true at the start: the first screen does not wait for the interrupt
+static volatile bool refreshRequested = true;
 
 int main(void)
 {
     Board_Init();
-    Wiring_DisplayInit();
+    Board_LedInit();
+    Wiring_DevicesInit();
 
-    if (!Ssd1306_Init(&display, Wiring_DisplayWrite) || !DrawScreen()) {
-        ShowDisplayError();
+    Ds3231_Init(&clock, Wiring_ClockRead, Wiring_ClockWrite);
+
+    if (!SetTimeIfLost()) {
+        ShowError();
     }
+
+    if (!Ds3231_EnableSquareWave(&clock)) {
+        ShowError();
+    }
+
+    if (!Ssd1306_Init(&display, Wiring_DisplayWrite)) {
+        ShowError();
+    }
+
+    Wiring_ClockEnableInterrupt(HandleClockInterrupt);
 
     while (1) {
+        Board_SleepUntil(&refreshRequested);
 
+        if (!Ds3231_ReadDateTime(&clock, &now)) {
+            ShowError();
+            continue;
+        }
+
+        if (!DrawScreen()) {
+            ShowError();
+        }
     }
+}
+
+// Returns false if the clock did not answer
+static bool SetTimeIfLost(void)
+{
+    static const Ds3231DateTime initialTime = {
+        .day = 14,
+        .month = 12,
+        .year = 2026,
+        .weekday = 1,
+        .hours = 12,
+        .minutes = 45,
+        .seconds = 00
+    };
+
+    bool lost;
+
+    if (!Ds3231_IsTimeLost(&clock, &lost)) {
+        return false;
+    }
+
+    return !lost || Ds3231_SetDateTime(&clock, &initialTime);
 }
 
 static bool DrawScreen(void)
 {
+    char date[16];      // "12.12.2026"
+    char time[16];      // "21:55:35"
+    const char *weekday = WeekdayName(now.weekday);
+
+    snprintf(date, sizeof(date), "%02u.%02u.%04u", now.day, now.month, now.year);
+    snprintf(time, sizeof(time), "%02u:%02u:%02u", now.hours, now.minutes, now.seconds);
+
+    uint8_t weekdayX = (uint8_t)((SSD1306_WIDTH - strlen(weekday) * CHAR_STEP) / 2U);
+
     Ssd1306_Clear(&display);
 
-    Ssd1306_DrawString(&display, 34, 5, "12.12.2026");
-    Ssd1306_DrawStringScaled(&display, 16, 24, "21:55:35", 2U);
-    Ssd1306_DrawString(&display, 40, 50, "Saturday");
+    Ssd1306_DrawString(&display, 34, 5, date);
+    Ssd1306_DrawStringScaled(&display, 16, 24, time, 2U);
+    Ssd1306_DrawString(&display, weekdayX, 50, weekday);
 
     return Ssd1306_Update(&display);
 }
 
-// Red LED: the display does not answer (wires, power, address)
-static void ShowDisplayError(void)
+// The DS3231 only counts 1..7. Here 1 is Monday: the clock must be set the same way
+static const char *WeekdayName(uint8_t weekday)
 {
-    Board_LedInit();
+    static const char *const names[] = {
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+    };
+
+    if (weekday < 1U || weekday > 7U) {
+        return "?";
+    }
+
+    return names[weekday - 1U];
+}
+
+// Red LED: the display or the clock did not answer (wires, power, address).
+// Stays on until reset, so a short failure is visible too
+static void ShowError(void)
+{
     Board_LedSetLevel(BOARD_LED_RED, BOARD_LED_LEVEL_MAX);
+}
+
+static void HandleClockInterrupt(void)
+{
+    refreshRequested = true;
 }
