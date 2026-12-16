@@ -4,10 +4,10 @@
  * What is connected to the board by hand in this project.
  * What is soldered on the board is in board.h.
  *
- *   SSD1306 display, DS3231 clock    board
- *   SCL                              PB8
- *   SDA                              PB7
- *   SQW (DS3231 only)                PE9
+ *   SSD1306 display, DS3231 clock, BMP280 sensor    board
+ *   SCL                                             PB8
+ *   SDA                                             PB7
+ *   SQW (DS3231 only)                               PE9
  *
  * The read and write functions block until the transfer is done and return false
  * if the device did not answer. Do not call them from event handlers (ASSERT).
@@ -34,5 +34,11 @@ bool Wiring_ClockRead(uint8_t registerAddress, uint8_t *data, uint32_t size);
 // Calls onTick once a second, right when the seconds change. Runs in interrupt
 // context: keep it short. Needs the 1 Hz square wave: Ds3231_EnableSquareWave()
 void Wiring_ClockEnableInterrupt(BoardEventHandler onTick);
+
+// data: the register address, then the values
+bool Wiring_SensorWrite(const uint8_t *data, uint32_t size);
+
+// Reads size registers, starting with registerAddress
+bool Wiring_SensorRead(uint8_t registerAddress, uint8_t *data, uint32_t size);
 
 #endif /* WIRING_H_ */

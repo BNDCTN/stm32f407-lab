@@ -1,8 +1,8 @@
 /*
  * main.c - Clock
  *
- * Composition root: connects the display and the clock to their wiring
- * and shows the current date and time.
+ * Composition root: connects the display, the clock and the sensor to their
+ * wiring and shows the current date and time.
  */
 
 #include <stdbool.h>
@@ -12,15 +12,28 @@
 #include "board.h"
 #include "ds3231.h"
 #include "ssd1306.h"
+#include "bmp280.h"
 #include "wiring.h"
 
-#define CHAR_STEP       6U      // 5 pixels of a character + 1 empty
+#define CHAR_STEP           6U      // 5 pixels of a character + 1 empty
+#define SENSOR_PERIOD_S     60U     // how often the pressure and temperature are measured
+
+_Static_assert(SENSOR_PERIOD_S >= 2U, "a measurement takes two seconds: start and read");
+
+typedef enum {
+    SENSOR_WAITING,
+    SENSOR_MEASURING,
+} SensorState;
 
 static Ssd1306 display;
 static Ds3231 clock;
+static Bmp280 sensor;
 static Ds3231DateTime now;
+static Bmp280Data sensorData;
+static bool sensorReady = false;
 
 static bool SetTimeIfLost(void);
+static bool UpdateSensor(void);
 static bool DrawScreen(void);
 static const char *WeekdayName(uint8_t weekday);
 static void ShowError(void);
@@ -37,6 +50,11 @@ int main(void)
     Wiring_DevicesInit();
 
     Ds3231_Init(&clock, Wiring_ClockRead, Wiring_ClockWrite);
+    sensorReady = Bmp280_Init(&sensor, Wiring_SensorRead, Wiring_SensorWrite);
+
+    if (!sensorReady) {
+        ShowError();
+    }
 
     if (!SetTimeIfLost()) {
         ShowError();
@@ -58,6 +76,10 @@ int main(void)
         if (!Ds3231_ReadDateTime(&clock, &now)) {
             ShowError();
             continue;
+        }
+
+        if (sensorReady && !UpdateSensor()) {
+            ShowError();
         }
 
         if (!DrawScreen()) {
@@ -86,6 +108,30 @@ static bool SetTimeIfLost(void)
     }
 
     return !lost || Ds3231_SetDateTime(&clock, &initialTime);
+}
+
+// A measurement takes < 7 ms: the one started on the previous second is ready
+static bool UpdateSensor(void)
+{
+    static SensorState state = SENSOR_WAITING;
+    static uint32_t secondsLeft = 0U;
+
+    switch (state) {
+    case SENSOR_WAITING:
+        if (secondsLeft > 0U) {
+            secondsLeft--;
+            return true;
+        }
+
+        secondsLeft = SENSOR_PERIOD_S - 2U;
+        state = SENSOR_MEASURING;
+        return Bmp280_StartMeasurement(&sensor);
+
+    case SENSOR_MEASURING:
+    default:
+        state = SENSOR_WAITING;
+        return Bmp280_ReadData(&sensor, &sensorData);
+    }
 }
 
 static bool DrawScreen(void)
@@ -122,7 +168,7 @@ static const char *WeekdayName(uint8_t weekday)
     return names[weekday - 1U];
 }
 
-// Red LED: the display or the clock did not answer (wires, power, address).
+// Red LED: the display, the clock or the sensor did not answer (wires, power, address).
 // Stays on until reset, so a short failure is visible too
 static void ShowError(void)
 {

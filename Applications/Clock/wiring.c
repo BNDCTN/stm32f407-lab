@@ -17,9 +17,10 @@
 #define DEVICES_I2C_BUS_HZ   400000U
 #define DISPLAY_I2C_ADDRESS  0x3CU  // 7-bit, some modules have 0x3D
 #define CLOCK_I2C_ADDRESS    0x68U  // 7-bit, the DS3231 has no other
+#define SENSOR_I2C_ADDRESS   0x76U  // 7-bit, some modules have 0x77
 #define BUS_RELEASE_CLOCKS   9U     // 8 data bits + acknowledge
 
-// One bus for the display and the clock.
+// One bus for the display, the clock and the sensor.
 // Not PB6 and PB9: on this board they go to the audio codec
 static const GpioPin sclPin = { GPIOB, 8U };  // PB8 - I2C1_SCL
 static const GpioPin sdaPin = { GPIOB, 7U };  // PB7 - I2C1_SDA
@@ -72,6 +73,18 @@ bool Wiring_ClockRead(uint8_t registerAddress, uint8_t *data, uint32_t size)
 {
     ASSERT(devicesReady);
     return I2c_ReadBuffer(DEVICES_I2C, CLOCK_I2C_ADDRESS, registerAddress, data, size);
+}
+
+bool Wiring_SensorWrite(const uint8_t *data, uint32_t size)
+{
+    ASSERT(devicesReady);
+    return I2c_Write(DEVICES_I2C, SENSOR_I2C_ADDRESS, data, size);
+}
+
+bool Wiring_SensorRead(uint8_t registerAddress, uint8_t *data, uint32_t size)
+{
+    ASSERT(devicesReady);
+    return I2c_ReadBuffer(DEVICES_I2C, SENSOR_I2C_ADDRESS, registerAddress, data, size);
 }
 
 void Wiring_ClockEnableInterrupt(BoardEventHandler onTick)

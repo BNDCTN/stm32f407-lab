@@ -8,7 +8,7 @@ The repository holds several independent firmwares that share the same drivers.
 
 | Application | What it does | Connected by hand |
 |---|---|---|
-| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. | SSD1306 128x64 (I2C), DS3231 |
+| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute (not shown yet). | SSD1306 128x64 (I2C), DS3231, BMP280 |
 | **Sandbox** | Button B1 switches the breathing animation of the on-board LEDs, a rotary encoder dims an external LED. | LED, rotary encoder |
 | **lcd_diag** | Stand-alone test of an ST7789 SPI display. Wiring and the meaning of the LEDs: [lcd_diag.c](Tools/lcd_diag/lcd_diag.c). | ST7789 display |
 
@@ -16,10 +16,10 @@ The repository holds several independent firmwares that share the same drivers.
 
 | Module pin | Board |
 |---|---|
-| VCC (both modules) | 3V |
-| GND (both modules) | GND |
-| SCL (both modules) | PB8 |
-| SDA (both modules) | PB7 |
+| VCC (all modules) | 3V |
+| GND (all modules) | GND |
+| SCL (all modules) | PB8 |
+| SDA (all modules) | PB7 |
 | SQW (DS3231) | PE9 |
 
 The modules share one I2C bus and need pull-up resistors on SCL and SDA. Most modules already have them.
@@ -28,7 +28,7 @@ The modules share one I2C bus and need pull-up resistors on SCL and SDA. Most mo
 
 **If something is wrong:**
 
-- The red LED is on: the display or the clock did not answer. Check the wires, the power and the I2C addresses (0x3C and 0x68).
+- The red LED is on: the display, the clock or the sensor did not answer. Check the wires, the power and the I2C addresses (0x3C, 0x68 and 0x76).
 - The time is shown but does not change: check the SQW wire.
 
 ### Sandbox: wiring
@@ -71,7 +71,7 @@ The result is in `build/`.
 
 ```
 Applications/   firmwares: main.c, wiring.c (what is connected by hand), controllers
-Components/     button, encoder, font, LED effects, SSD1306, DS3231: know nothing about the board
+Components/     button, encoder, font, LED effects, SSD1306, DS3231, BMP280: know nothing about the board
 BoardSupport/   what is soldered on the board: LEDs, button
 Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C
 Core/           startup code, system files, fault handling
