@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "board.h"
+#include "tick.h"
 #include "ds3231.h"
 #include "ssd1306.h"
 #include "bmp280.h"
@@ -17,8 +18,13 @@
 
 #define CHAR_STEP           6U      // 5 pixels of a character + 1 empty
 #define SENSOR_PERIOD_S     60U     // how often the pressure and temperature are measured
+#define SENSOR_MEASURE_MS   7U      // longest measurement time, datasheet
 
 _Static_assert(SENSOR_PERIOD_S >= 2U, "a measurement takes two seconds: start and read");
+
+enum {
+    EVENT_SECOND = 1U << 0,
+};
 
 typedef enum {
     SENSOR_WAITING,
@@ -31,17 +37,19 @@ static Bmp280 sensor;
 static Ds3231DateTime now;
 static Bmp280Data sensorData;
 static bool sensorReady = false;
+static bool sensorHasData = false;
+
+// EVENT_SECOND at the start: the first screen does not wait for the interrupt
+static volatile uint32_t pendingEvents = EVENT_SECOND;
 
 static bool SetTimeIfLost(void);
 static bool UpdateSensor(void);
 static bool DrawScreen(void);
+static void DrawCentered(uint8_t y, const char *text);
 static const char *WeekdayName(uint8_t weekday);
 static void ShowError(void);
+static void OnSecond(void);
 static void HandleClockInterrupt(void);
-
-// Set by the interrupt once a second, cleared by Board_SleepUntil().
-// true at the start: the first screen does not wait for the interrupt
-static volatile bool refreshRequested = true;
 
 int main(void)
 {
@@ -50,11 +58,6 @@ int main(void)
     Wiring_DevicesInit();
 
     Ds3231_Init(&clock, Wiring_ClockRead, Wiring_ClockWrite);
-    sensorReady = Bmp280_Init(&sensor, Wiring_SensorRead, Wiring_SensorWrite);
-
-    if (!sensorReady) {
-        ShowError();
-    }
 
     if (!SetTimeIfLost()) {
         ShowError();
@@ -71,20 +74,27 @@ int main(void)
     Wiring_ClockEnableInterrupt(HandleClockInterrupt);
 
     while (1) {
-        Board_SleepUntil(&refreshRequested);
+        uint32_t events = Board_WaitEvents(&pendingEvents);
 
-        if (!Ds3231_ReadDateTime(&clock, &now)) {
-            ShowError();
-            continue;
+        if ((events & EVENT_SECOND) != 0U) {
+            OnSecond();
         }
+    }
+}
 
-        if (sensorReady && !UpdateSensor()) {
-            ShowError();
-        }
+static void OnSecond(void)
+{
+    if (!Ds3231_ReadDateTime(&clock, &now)) {
+        ShowError();
+        return;
+    }
 
-        if (!DrawScreen()) {
-            ShowError();
-        }
+    if (!UpdateSensor()) {
+        ShowError();
+    }
+
+    if (!DrawScreen()) {
+        ShowError();
     }
 }
 
@@ -98,7 +108,7 @@ static bool SetTimeIfLost(void)
         .weekday = 1,
         .hours = 12,
         .minutes = 45,
-        .seconds = 00
+        .seconds = 0
     };
 
     bool lost;
@@ -110,11 +120,12 @@ static bool SetTimeIfLost(void)
     return !lost || Ds3231_SetDateTime(&clock, &initialTime);
 }
 
-// A measurement takes < 7 ms: the one started on the previous second is ready
+// Also retries the init: the sensor may be connected later
 static bool UpdateSensor(void)
 {
     static SensorState state = SENSOR_WAITING;
     static uint32_t secondsLeft = 0U;
+    static uint32_t startMs;
 
     switch (state) {
     case SENSOR_WAITING:
@@ -123,14 +134,37 @@ static bool UpdateSensor(void)
             return true;
         }
 
+        if (!sensorReady) {
+            sensorReady = Bmp280_Init(&sensor, Wiring_SensorRead, Wiring_SensorWrite);
+
+            if (!sensorReady) {
+                return false;
+            }
+        }
+
+        if (!Bmp280_StartMeasurement(&sensor)) {
+            return false;
+        }
+
+        startMs = Tick_GetMs();
         secondsLeft = SENSOR_PERIOD_S - 2U;
         state = SENSOR_MEASURING;
-        return Bmp280_StartMeasurement(&sensor);
+        return true;
 
     case SENSOR_MEASURING:
     default:
+        if (Tick_GetMs() - startMs < SENSOR_MEASURE_MS) {
+            return true;
+        }
+
         state = SENSOR_WAITING;
-        return Bmp280_ReadData(&sensor, &sensorData);
+
+        if (!Bmp280_ReadData(&sensor, &sensorData)) {
+            return false;
+        }
+
+        sensorHasData = true;
+        return true;
     }
 }
 
@@ -138,20 +172,35 @@ static bool DrawScreen(void)
 {
     char date[16];      // "12.12.2026"
     char time[16];      // "21:55:35"
-    const char *weekday = WeekdayName(now.weekday);
+    char weather[32];   // "-12.3C 1013.2hPa"
 
     snprintf(date, sizeof(date), "%02u.%02u.%04u", now.day, now.month, now.year);
     snprintf(time, sizeof(time), "%02u:%02u:%02u", now.hours, now.minutes, now.seconds);
 
-    uint8_t weekdayX = (uint8_t)((SSD1306_WIDTH - strlen(weekday) * CHAR_STEP) / 2U);
-
     Ssd1306_Clear(&display);
 
-    Ssd1306_DrawString(&display, 34, 5, date);
-    Ssd1306_DrawStringScaled(&display, 16, 24, time, 2U);
-    Ssd1306_DrawString(&display, weekdayX, 50, weekday);
+    DrawCentered(2, date);
+    Ssd1306_DrawStringScaled(&display, 16, 18, time, 2U);
+    DrawCentered(38, WeekdayName(now.weekday));
+
+    if (sensorHasData) {
+        int32_t tenths = sensorData.temperature / 10;
+        uint32_t absTenths = (uint32_t)(tenths < 0 ? -tenths : tenths);
+
+        snprintf(weather, sizeof(weather), "%s%lu.%luC %lu.%luhPa",
+                 tenths < 0 ? "-" : "", absTenths / 10U, absTenths % 10U,
+                 sensorData.pressure / 100U, sensorData.pressure % 100U / 10U);
+        DrawCentered(54, weather);
+    }
 
     return Ssd1306_Update(&display);
+}
+
+static void DrawCentered(uint8_t y, const char *text)
+{
+    uint8_t x = (uint8_t)((SSD1306_WIDTH - strlen(text) * CHAR_STEP) / 2U);
+
+    Ssd1306_DrawString(&display, x, y, text);
 }
 
 // The DS3231 only counts 1..7. Here 1 is Monday: the clock must be set the same way
@@ -177,5 +226,5 @@ static void ShowError(void)
 
 static void HandleClockInterrupt(void)
 {
-    refreshRequested = true;
+    pendingEvents |= EVENT_SECOND;     // safe: all event handlers have one priority
 }

@@ -96,26 +96,27 @@ void Board_LedStartPattern(BoardLed led, const uint16_t *levels, uint16_t count)
     Pwm_EnableDmaRequest(LED_TIMER);
 }
 
-void Board_SleepUntil(volatile bool *flag)
+uint32_t Board_WaitEvents(volatile uint32_t *pending)
 {
-    ASSERT(flag != NULL);
+    ASSERT(pending != NULL);
     ASSERT(__get_IPSR() == 0U);
     ASSERT(__get_PRIMASK() == 0U);
 
-    // Interrupts are off between the check and WFI: otherwise one that comes in
-    // between would be missed until the next wake-up. A pending interrupt still
-    // wakes WFI, and its handler runs as soon as interrupts are enabled again.
+    // Interrupts off: an event between the check and WFI would wait for the next wake-up
     __disable_irq();
 
-    while (!*flag) {
+    while (*pending == 0U) {
         __WFI();
         __enable_irq();
         __ISB();            // the pending handler runs here, before the next line
         __disable_irq();
     }
 
-    *flag = false;
+    uint32_t events = *pending;
+    *pending = 0U;
     __enable_irq();
+
+    return events;
 }
 
 void Board_ButtonInit(void)

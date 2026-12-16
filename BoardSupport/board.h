@@ -57,10 +57,9 @@ typedef void (*BoardEventHandler)(void);
 // 15, the lowest). Use it in wiring.c too, so the rule above stays true.
 #define BOARD_EVENT_IRQ_PRIORITY 5U
 
-// Sleeps until *flag becomes true, then clears it and returns. A handler sets the
-// flag, and one set before the call is not lost. Waits forever if nothing sets it.
-// Call only from the main loop with interrupts enabled (ASSERT).
-void Board_SleepUntil(volatile bool *flag);
+// Sleeps until a handler sets a bit in *pending, then takes and clears all of them
+// at once. Only from the main loop with interrupts enabled (ASSERT)
+uint32_t Board_WaitEvents(volatile uint32_t *pending);
 
 // --- User button B1 ---
 
