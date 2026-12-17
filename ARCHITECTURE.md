@@ -88,6 +88,8 @@ Ask yourself:
 
 - **`main.c`** - the composition root: creates component instances, connects inputs to controllers, runs the loop. Makes no decisions itself.
 - **Controller** (`*_controller`) - decides what to do in response to an event and commands the components and the board.
+- **Service** (`*_service`) - owns a device and keeps its data up to date, in the background. Knows nothing about the screen: the screen gets the data from it through functions.
+- **Screen** (`*_screen`) - draws the data it is given. Does not read devices itself.
 
 ## Rules for components
 

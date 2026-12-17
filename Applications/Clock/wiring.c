@@ -26,7 +26,13 @@ static const GpioPin sclPin = { GPIOB, 8U };  // PB8 - I2C1_SCL
 static const GpioPin sdaPin = { GPIOB, 7U };  // PB7 - I2C1_SDA
 static const GpioPin clockSqwPin = { GPIOE, 9U };  // PE9 - DS3231 INT/SQW, 1 Hz
 
+// Encoder contacts close to GND, so the pins are pulled up
+static const GpioPin encoderAPin = { GPIOE, 7U };       // PE7
+static const GpioPin encoderBPin = { GPIOE, 8U };       // PE8
+static const GpioPin encoderButtonPin = { GPIOE, 10U }; // PE10
+
 static bool devicesReady = false;
+static bool encoderReady = false;
 
 static void Wiring_ReleaseBus(void);
 static void Wiring_WaitMs(uint32_t ms);
@@ -93,6 +99,43 @@ void Wiring_ClockEnableInterrupt(BoardEventHandler onTick)
 
     // The DS3231 changes the seconds on the falling edge of SQW
     Exti_Configure(clockSqwPin, EXTI_EDGE_FALLING, BOARD_EVENT_IRQ_PRIORITY, onTick);
+}
+
+void Wiring_EncoderInit(void)
+{
+    // SYSCFG: EXTI port selection (EXTICR)
+    Rcc_EnableClocks(RCC_AHB1ENR_GPIOEEN, 0U, RCC_APB2ENR_SYSCFGEN);
+
+    Gpio_Configure(encoderAPin, GPIO_INPUT, GPIO_PULL_UP, GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
+    Gpio_Configure(encoderBPin, GPIO_INPUT, GPIO_PULL_UP, GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
+    Gpio_Configure(encoderButtonPin, GPIO_INPUT, GPIO_PULL_UP, GPIO_PUSH_PULL, GPIO_SPEED_LOW, 0U);
+
+    encoderReady = true;
+}
+
+void Wiring_EncoderEnableInterrupt(BoardEventHandler onChange)
+{
+    ASSERT(encoderReady);
+    Exti_Configure(encoderAPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
+    Exti_Configure(encoderBPin, EXTI_EDGE_BOTH, BOARD_EVENT_IRQ_PRIORITY, onChange);
+}
+
+bool Wiring_EncoderChannelAIsHigh(void)
+{
+    ASSERT(encoderReady);
+    return Gpio_Read(encoderAPin);
+}
+
+bool Wiring_EncoderChannelBIsHigh(void)
+{
+    ASSERT(encoderReady);
+    return Gpio_Read(encoderBPin);
+}
+
+bool Wiring_EncoderButtonIsPressed(void)
+{
+    ASSERT(encoderReady);
+    return !Gpio_Read(encoderButtonPin);
 }
 
 // Reset or flashing can stop the CPU in the middle of a read. The device does not

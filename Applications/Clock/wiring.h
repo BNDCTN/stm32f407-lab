@@ -9,7 +9,13 @@
  *   SDA                                             PB7
  *   SQW (DS3231 only)                               PE9
  *
- * The read and write functions block until the transfer is done and return false
+ *   rotary encoder    board
+ *   A (CLK)           PE7
+ *   B (DT)            PE8
+ *   button (SW)       PE10
+ *   common pin, GND   GND
+ *
+ * The I2C read and write functions block until the transfer is done and return false
  * if the device did not answer. Do not call them from event handlers (ASSERT).
  */
 
@@ -40,5 +46,18 @@ bool Wiring_SensorWrite(const uint8_t *data, uint32_t size);
 
 // Reads size registers, starting with registerAddress
 bool Wiring_SensorRead(uint8_t registerAddress, uint8_t *data, uint32_t size);
+
+// --- Rotary encoder ---
+
+void Wiring_EncoderInit(void);
+
+// On every edge of A or B, bounce included
+void Wiring_EncoderEnableInterrupt(BoardEventHandler onChange);
+
+bool Wiring_EncoderChannelAIsHigh(void);
+bool Wiring_EncoderChannelBIsHigh(void);
+
+// Raw level, not debounced
+bool Wiring_EncoderButtonIsPressed(void);
 
 #endif /* WIRING_H_ */
