@@ -24,7 +24,10 @@ enum {
     EVENT_UI_TICK = 1U << 2,
 };
 
+static Canvas canvas;
 static Ssd1306 display;
+
+_Static_assert(sizeof(canvas.pixels) == SSD1306_FRAME_SIZE, "the canvas must match the display");
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
@@ -36,6 +39,7 @@ static void ShowError(void);
 static void HandleClockInterrupt(void);
 static void HandleTurn(void);
 static void HandleUiTick(void);
+static void Render(void);
 
 int main(void)
 {
@@ -85,9 +89,7 @@ static void OnSecond(void)
         ShowError();
     }
 
-    if (!ClockScreen_Draw(&display, TimeService_Now(), WeatherService_Latest())) {
-        ShowError();
-    }
+    Render();
 }
 
 // Temporary, until pages: the encoder dims the blue LED, a short press toggles
@@ -149,4 +151,14 @@ static void HandleTurn(void)
 static void HandleUiTick(void)
 {
     pendingEvents |= EVENT_UI_TICK;
+}
+
+static void Render(void)
+{
+    Canvas_Clear(&canvas);
+    ClockScreen_Draw(&canvas, TimeService_Now(), WeatherService_Latest());
+
+    if (!Ssd1306_Update(&display, canvas.pixels, sizeof(canvas.pixels))) {
+        ShowError();
+    }
 }

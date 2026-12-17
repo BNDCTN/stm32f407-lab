@@ -4,18 +4,15 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <string.h>
 #include "clock_screen.h"
 #include "fault.h"
 
-#define CHAR_STEP   6U      // 5 pixels of a character + 1 empty
-
-static void ClockScreen_DrawCentered(Ssd1306 *display, uint8_t y, const char *text);
+static void ClockScreen_DrawCentered(Canvas *canvas, uint8_t y, const char *text, uint8_t scale);
 static const char *ClockScreen_WeekdayName(uint8_t weekday);
 
-bool ClockScreen_Draw(Ssd1306 *display, const Ds3231DateTime *now, const Bmp280Data *weather)
+void ClockScreen_Draw(Canvas *canvas, const Ds3231DateTime *now, const Bmp280Data *weather)
 {
-    ASSERT(display != NULL);
+    ASSERT(canvas != NULL);
     ASSERT(now != NULL);
 
     char date[16];      // "12.12.2026"
@@ -24,11 +21,9 @@ bool ClockScreen_Draw(Ssd1306 *display, const Ds3231DateTime *now, const Bmp280D
     snprintf(date, sizeof(date), "%02u.%02u.%04u", now->day, now->month, now->year);
     snprintf(time, sizeof(time), "%02u:%02u:%02u", now->hours, now->minutes, now->seconds);
 
-    Ssd1306_Clear(display);
-
-    ClockScreen_DrawCentered(display, 2, date);
-    Ssd1306_DrawStringScaled(display, 16, 18, time, 2U);
-    ClockScreen_DrawCentered(display, 38, ClockScreen_WeekdayName(now->weekday));
+    ClockScreen_DrawCentered(canvas, 2, date, 1U);
+    ClockScreen_DrawCentered(canvas, 18, time, 2U);
+    ClockScreen_DrawCentered(canvas, 38, ClockScreen_WeekdayName(now->weekday), 1U);
 
     if (weather != NULL) {
         char text[32];      // "-12.3C 1013.2hPa"
@@ -38,17 +33,18 @@ bool ClockScreen_Draw(Ssd1306 *display, const Ds3231DateTime *now, const Bmp280D
         snprintf(text, sizeof(text), "%s%lu.%luC %lu.%luhPa",
                  tenths < 0 ? "-" : "", absTenths / 10U, absTenths % 10U,
                  weather->pressure / 100U, weather->pressure % 100U / 10U);
-        ClockScreen_DrawCentered(display, 54, text);
+        ClockScreen_DrawCentered(canvas, 54, text, 1U);
     }
-
-    return Ssd1306_Update(display);
 }
 
-static void ClockScreen_DrawCentered(Ssd1306 *display, uint8_t y, const char *text)
+static void ClockScreen_DrawCentered(Canvas *canvas, uint8_t y, const char *text, uint8_t scale)
 {
-    uint8_t x = (uint8_t)((SSD1306_WIDTH - strlen(text) * CHAR_STEP) / 2U);
+    uint32_t width = Canvas_StringWidth(text, scale);
 
-    Ssd1306_DrawString(display, x, y, text);
+    ASSERT(width <= CANVAS_WIDTH);
+    uint8_t x = (uint8_t)((CANVAS_WIDTH - width) / 2U);
+
+    Canvas_DrawStringScaled(canvas, x, y, text, scale);
 }
 
 // The DS3231 only counts 1..7. Here 1 is Monday: the clock must be set the same way
