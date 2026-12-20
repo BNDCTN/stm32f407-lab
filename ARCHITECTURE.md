@@ -99,7 +99,7 @@ Files in subfolders include each other with the folder: `#include "services/time
 
 Not every layer does it the same way, on purpose:
 
-- **Components** (Ds3231, Bmp280, Ssd1306, Canvas) are instances: the caller creates the structure and passes the functions that reach the hardware. They are reused in other projects, so what they talk to must be replaceable.
+- **Components** (Ds3231, Bmp280, At24c32, Ssd1306, Canvas) are instances: the caller creates the structure and passes the functions that reach the hardware. They are reused in other projects, so what they talk to must be replaceable.
 - **Services** exist once: their state is in `static` variables, and their functions take no instance (`TimeService_Now()`). There is one clock and one sensor in the device.
 - **Pages** read the services directly through their public functions, without a context passed in. An `#include` fixes the dependency at compile time; a context would let it be chosen at run time, but there is nothing to choose from yet. Worth changing when a second instance or host-side tests appear.
 

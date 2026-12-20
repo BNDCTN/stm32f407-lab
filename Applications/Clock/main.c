@@ -13,6 +13,7 @@
 #include "controls.h"
 #include "services/time_service.h"
 #include "services/weather_service.h"
+#include "services/settings_service.h"
 #include "navigator.h"
 #include "pages/clock_page.h"
 #include "pages/weather_page.h"
@@ -51,6 +52,10 @@ int main(void)
     Board_Init();
     Board_LedInit();
     Wiring_DevicesInit();
+
+    if (!SettingsService_Init(Wiring_StorageWriteRead, Wiring_StorageWrite)) {
+        ShowError();
+    }
 
     Navigator_Init(pages, sizeof(pages) / sizeof(pages[0]));
 
@@ -125,7 +130,7 @@ static void Render(void)
     }
 }
 
-// Red LED: the display, the clock or the sensor did not answer (wires, power, address).
+// Red LED: a device on the bus did not answer (wires, power, address).
 // Stays on until reset, so a short failure is visible too
 static void ShowError(void)
 {

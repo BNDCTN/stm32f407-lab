@@ -36,9 +36,15 @@ void I2c_Init(I2C_TypeDef *i2c, uint32_t busHz);
 bool I2c_Write(I2C_TypeDef *i2c, uint8_t deviceAddress,
                const uint8_t *data, uint32_t size);
 
+// Sends txData, then reads rxData after a repeated START, so the bus is not released
+// in between. Returns false like I2c_Write(); rxData may then be partly filled.
+bool I2c_WriteRead(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                   const uint8_t *txData, uint32_t txSize,
+                   uint8_t *rxData, uint32_t rxSize);
+
 // Reads size bytes from the registers of the device, starting with registerAddress.
 // The device must move to the next register by itself, as most of them do.
-// Returns false like I2c_Write(); the buffer may then be partly filled.
+// Returns false like I2c_WriteRead().
 bool I2c_ReadBuffer(I2C_TypeDef *i2c, uint8_t deviceAddress,
                     uint8_t registerAddress, uint8_t *data, uint32_t size);
 

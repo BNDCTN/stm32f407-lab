@@ -9,6 +9,8 @@
  *   SDA                                             PB7
  *   SQW (DS3231 only)                               PE9
  *
+ *   The DS3231 module also carries the AT24C32 EEPROM, on the same bus.
+ *
  *   rotary encoder    board
  *   A (CLK)           PE7
  *   B (DT)            PE8
@@ -46,6 +48,13 @@ bool Wiring_SensorWrite(const uint8_t *data, uint32_t size);
 
 // Reads size registers, starting with registerAddress
 bool Wiring_SensorRead(uint8_t registerAddress, uint8_t *data, uint32_t size);
+
+// data: the two-byte memory address, then the values
+bool Wiring_StorageWrite(const uint8_t *data, uint32_t size);
+
+// Sends txData (the memory address), then reads rxData
+bool Wiring_StorageWriteRead(const uint8_t *txData, uint32_t txSize,
+                             uint8_t *rxData, uint32_t rxSize);
 
 // --- Rotary encoder ---
 

@@ -104,18 +104,15 @@ bool I2c_Write(I2C_TypeDef *i2c, uint8_t deviceAddress,
     return sent;
 }
 
-bool I2c_ReadRegister(I2C_TypeDef *i2c, uint8_t deviceAddress,
-                      uint8_t registerAddress, uint8_t *data)
-{
-    return I2c_ReadBuffer(i2c, deviceAddress, registerAddress, data, 1U);
-}
-
-bool I2c_ReadBuffer(I2C_TypeDef *i2c, uint8_t deviceAddress,
-                    uint8_t registerAddress, uint8_t *data, uint32_t size)
+bool I2c_WriteRead(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                   const uint8_t *txData, uint32_t txSize,
+                   uint8_t *rxData, uint32_t rxSize)
 {
     ASSERT(deviceAddress < 0x80U);
-    ASSERT(data != NULL);
-    ASSERT(size > 0U);
+    ASSERT(txData != NULL);
+    ASSERT(txSize > 0U);
+    ASSERT(rxData != NULL);
+    ASSERT(rxSize > 0U);
     ASSERT(__get_IPSR() == 0U);     // the tick may not advance in an interrupt
 
     if (!I2c_WaitBusFree(i2c)) {
@@ -125,14 +122,26 @@ bool I2c_ReadBuffer(I2C_TypeDef *i2c, uint8_t deviceAddress,
     i2c->SR1 = ~ERROR_FLAGS;        // rc_w0: drop errors of the previous transfer
 
     // No STOP in between: the second START is a repeated one
-    bool received = I2c_Transmit(i2c, deviceAddress, &registerAddress, 1U)
-                    && I2c_Receive(i2c, deviceAddress, data, size);
+    bool received = I2c_Transmit(i2c, deviceAddress, txData, txSize)
+                    && I2c_Receive(i2c, deviceAddress, rxData, rxSize);
 
     if (!received) {
         i2c->CR1 |= I2C_CR1_STOP;   // without it the bus stays busy forever
     }
 
     return received;
+}
+
+bool I2c_ReadBuffer(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                    uint8_t registerAddress, uint8_t *data, uint32_t size)
+{
+    return I2c_WriteRead(i2c, deviceAddress, &registerAddress, 1U, data, size);
+}
+
+bool I2c_ReadRegister(I2C_TypeDef *i2c, uint8_t deviceAddress,
+                      uint8_t registerAddress, uint8_t *data)
+{
+    return I2c_ReadBuffer(i2c, deviceAddress, registerAddress, data, 1U);
 }
 
 // Sends START and the address. On success ADDR is still set: the bus waits
