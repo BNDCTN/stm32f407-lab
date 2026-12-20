@@ -8,7 +8,7 @@ The repository holds several independent firmwares that share the same drivers.
 
 | Application | What it does | Connected by hand |
 |---|---|---|
-| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute. A rotary encoder with a button will switch the pages (not yet). | SSD1306 128x64 (I2C), DS3231, BMP280, rotary encoder |
+| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute. A rotary encoder switches the pages, its button opens the clock settings. | SSD1306 128x64 (I2C), DS3231, BMP280, rotary encoder |
 | **Sandbox** | Button B1 switches the breathing animation of the on-board LEDs, a rotary encoder dims an external LED. | LED, rotary encoder |
 | **lcd_diag** | Stand-alone test of an ST7789 SPI display. Wiring and the meaning of the LEDs: [lcd_diag.c](Tools/lcd_diag/lcd_diag.c). | ST7789 display |
 
@@ -27,7 +27,9 @@ The repository holds several independent firmwares that share the same drivers.
 
 The modules share one I2C bus and need pull-up resistors on SCL and SDA. Most modules already have them.
 
-**Setting the time:** put the current time into `initialTime` in [time_service.c](Applications/Clock/time_service.c) and flash the board. It is written only if the DS3231 reports that its time was lost: on the first start, or after it was left without both power and battery.
+**Setting the time:** hold the encoder button on the clock page. Turn to change the selected field, press to go to the next one. After the year, choose SAVE or CANCEL. Holding the button goes back without saving.
+
+If the DS3231 reports that its time was lost (on the first start, or after it was left without both power and battery), the firmware writes `initialTime` from [time_service.c](Applications/Clock/services/time_service.c).
 
 **If something is wrong:**
 
@@ -73,8 +75,9 @@ The result is in `build/`.
 ## Structure
 
 ```
-Applications/   firmwares: main.c, wiring.c (what is connected by hand), services, screens, controllers
-Components/     button, encoder, press detector, font, LED effects, SSD1306, DS3231, BMP280: know nothing about the board
+Applications/   firmwares: main.c, wiring.c (what is connected by hand), controllers;
+                larger ones split into services/ and pages/
+Components/     button, encoder, press detector, canvas, font, calendar, LED effects, SSD1306, DS3231, BMP280: know nothing about the board
 BoardSupport/   what is soldered on the board: LEDs, button
 Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C
 Core/           startup code, system files, fault handling

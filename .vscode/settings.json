@@ -24,6 +24,7 @@
     "C_Cpp.default.intelliSenseMode": "gcc-arm",
     "C_Cpp.default.cStandard": "gnu11",
     "C_Cpp.default.includePath": [
+        "${workspaceFolder}/Applications/**",
         "${workspaceFolder}/Components",
         "${workspaceFolder}/BoardSupport",
         "${workspaceFolder}/Peripherals",

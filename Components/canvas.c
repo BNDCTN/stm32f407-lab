@@ -35,6 +35,15 @@ void Canvas_SetPixel(Canvas *canvas, uint8_t x, uint8_t y, bool enabled)
     }
 }
 
+void Canvas_DrawHLine(Canvas *canvas, uint8_t x, uint8_t y, uint8_t width)
+{
+    ASSERT(x + width <= CANVAS_WIDTH);
+
+    for (uint32_t i = 0U; i < width; i++) {
+        Canvas_SetPixel(canvas, (uint8_t)(x + i), y, true);
+    }
+}
+
 void Canvas_DrawSymbolScaled(Canvas *canvas, uint8_t x, uint8_t y,
                              const uint8_t symbol[5], uint8_t scale)
 {
@@ -77,6 +86,41 @@ void Canvas_DrawSymbol(Canvas *canvas, uint8_t x, uint8_t y, const uint8_t symbo
 void Canvas_DrawString(Canvas *canvas, uint8_t x, uint8_t y, const char *str)
 {
     Canvas_DrawStringScaled(canvas, x, y, str, 1U);
+}
+
+void Canvas_DrawStringCentered(Canvas *canvas, uint8_t y, const char *str, uint8_t scale)
+{
+    uint32_t width = Canvas_StringWidth(str, scale);
+
+    ASSERT(width <= CANVAS_WIDTH);
+    uint8_t x = (uint8_t)((CANVAS_WIDTH - width) / 2U);
+
+    Canvas_DrawStringScaled(canvas, x, y, str, scale);
+}
+
+void Canvas_InvertRect(Canvas *canvas, uint8_t x, uint8_t y, uint8_t width, uint8_t height)
+{
+    ASSERT(canvas != NULL);
+    ASSERT(x + width <= CANVAS_WIDTH);
+    ASSERT(y + height <= CANVAS_HEIGHT);
+
+    uint32_t bottom = (uint32_t)y + height;
+
+    for (uint32_t page = y / PIXELS_PER_BYTE; page * PIXELS_PER_BYTE < bottom; page++) {
+        uint32_t top = page * PIXELS_PER_BYTE;
+        uint8_t mask = 0xFF;
+
+        if (y > top) {
+            mask &= (uint8_t)(0xFF << (y - top));
+        }
+        if (bottom < top + PIXELS_PER_BYTE) {
+            mask &= (uint8_t)(0xFF >> (top + PIXELS_PER_BYTE - bottom));
+        }
+
+        for (uint32_t column = x; column < (uint32_t)x + width; column++) {
+            canvas->pixels[page * CANVAS_WIDTH + column] ^= mask;
+        }
+    }
 }
 
 uint32_t Canvas_StringWidth(const char *str, uint8_t scale)

@@ -17,7 +17,10 @@ bool TimeService_Init(Ds3231Read read, Ds3231Write write);
 // Call once a second. Returns false if the clock did not answer
 bool TimeService_Update(void);
 
-// NULL until the first successful update
+// Returns false if the clock did not answer
+bool TimeService_Set(Ds3231DateTime dateTime);
+
+// NULL until the time is read or set for the first time
 const Ds3231DateTime *TimeService_Now(void);
 
 #endif /* TIME_SERVICE_H_ */

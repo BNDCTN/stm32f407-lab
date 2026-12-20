@@ -22,7 +22,7 @@ Drivers/        CMSIS, HAL                   ST code, not edited
 
 - `Applications/X` → `Components`, `BoardSupport`, `tick.h` (but never another application)
 - `Applications/X/wiring.c` → also `Peripherals`: the only application file that sees pins and registers
-- `Components` → nothing except `fault.h` (not even the board)
+- `Components` → nothing except `fault.h` and other hardware-free components, as canvas → font5x7 (not even the board)
 - `BoardSupport` → `Peripherals`
 - `Peripherals` → CMSIS (`stm32f407xx.h`)
 - `fault.h` (`ASSERT`) may be included from any layer
@@ -88,8 +88,20 @@ Ask yourself:
 
 - **`main.c`** - the composition root: creates component instances, connects inputs to controllers, runs the loop. Makes no decisions itself.
 - **Controller** (`*_controller`) - decides what to do in response to an event and commands the components and the board.
-- **Service** (`*_service`) - owns a device and keeps its data up to date, in the background. Knows nothing about the screen: the screen gets the data from it through functions.
-- **Screen** (`*_screen`) - draws the data it is given. Does not read devices itself.
+- **Service** (`services/*_service`) - owns a device and keeps its data up to date, in the background. Knows nothing about the screen: pages get the data from it through functions.
+- **Page** (`pages/*_page`) - one page of the user interface: draws the data of the services and handles the encoder and the button. Does not read devices itself.
+- **View** (`pages/*_view`) - drawing shared by several pages. Gets the data as parameters and does not know the services.
+- **Navigator** (`navigator`) - keeps the current page and the pages opened over it, and passes input to the top one.
+
+Files in subfolders include each other with the folder: `#include "services/time_service.h"`. The build adds the application folder to the include path only for the application's own files, so shared code still cannot include them.
+
+### How the parts get their dependencies
+
+Not every layer does it the same way, on purpose:
+
+- **Components** (Ds3231, Bmp280, Ssd1306, Canvas) are instances: the caller creates the structure and passes the functions that reach the hardware. They are reused in other projects, so what they talk to must be replaceable.
+- **Services** exist once: their state is in `static` variables, and their functions take no instance (`TimeService_Now()`). There is one clock and one sensor in the device.
+- **Pages** read the services directly through their public functions, without a context passed in. An `#include` fixes the dependency at compile time; a context would let it be chosen at run time, but there is nothing to choose from yet. Worth changing when a second instance or host-side tests appear.
 
 ## Rules for components
 

@@ -10,7 +10,8 @@
 # One firmware = one application + the shared folders below. Applications do not
 # see each other, so each has its own main().
 #
-# New .c files and new applications are picked up automatically.
+# New .c files, new applications and their subfolders (one level) are picked up
+# automatically.
 # A new SHARED folder must be added to SRC_DIRS and INCLUDE_DIRS here,
 # and also to the CubeIDE project settings and .vscode/settings.json.
 
@@ -31,16 +32,18 @@ PREFIX := $(if $(TOOLCHAIN_BIN),$(TOOLCHAIN_BIN)/,)arm-none-eabi-
 CC     := $(PREFIX)gcc
 SIZE   := $(PREFIX)size
 
+APP_DIRS := Applications/$(APP) $(patsubst %/,%,$(wildcard Applications/$(APP)/*/))
+
 SRC_DIRS := \
-    Applications/$(APP) \
+    $(APP_DIRS) \
     Components \
     BoardSupport \
     Peripherals \
     Core/Src \
     Drivers/STM32F4xx_HAL_Driver/Src
 
-# No application folder here: its own headers are found next to its .c files,
-# and shared code must not include them
+# No application folder here: shared code must not include its headers.
+# The application gets its own folder below, as "services/time_service.h"
 INCLUDE_DIRS := \
     Components \
     BoardSupport \
@@ -75,6 +78,8 @@ OBJECTS := $(addprefix $(BUILD_DIR)/,$(C_SOURCES:.c=.o) $(ASM_SOURCES:.s=.o))
 LCD_DIAG_SOURCES := Tools/lcd_diag/lcd_diag.c Peripherals/gpio.c Peripherals/tick.c \
                     $(wildcard Core/Src/*.c)
 LCD_DIAG_OBJECTS := $(addprefix $(BUILD_DIR)/,$(LCD_DIAG_SOURCES:.c=.o) $(ASM_SOURCES:.s=.o))
+
+$(BUILD_DIR)/Applications/$(APP)/%.o: CFLAGS += -IApplications/$(APP)
 
 # Bit-banged SPI: -O2 makes a full-screen fill several times faster than -O0
 $(BUILD_DIR)/Tools/lcd_diag/lcd_diag.o: CFLAGS += -O2

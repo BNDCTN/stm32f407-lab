@@ -11,9 +11,12 @@
 #include "tick.h"
 #include "ssd1306.h"
 #include "controls.h"
-#include "time_service.h"
-#include "weather_service.h"
-#include "clock_screen.h"
+#include "services/time_service.h"
+#include "services/weather_service.h"
+#include "navigator.h"
+#include "pages/clock_page.h"
+#include "pages/weather_page.h"
+#include "pages/page.h"
 #include "wiring.h"
 
 #define UI_TICK_MS          10U
@@ -28,6 +31,8 @@ static Canvas canvas;
 static Ssd1306 display;
 
 _Static_assert(sizeof(canvas.pixels) == SSD1306_FRAME_SIZE, "the canvas must match the display");
+
+static const Page *const pages[] = { &clockPage, &weatherPage };
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
@@ -46,6 +51,8 @@ int main(void)
     Board_Init();
     Board_LedInit();
     Wiring_DevicesInit();
+
+    Navigator_Init(pages, sizeof(pages) / sizeof(pages[0]));
 
     if (!TimeService_Init(Wiring_ClockRead, Wiring_ClockWrite)) {
         ShowError();
@@ -82,7 +89,6 @@ static void OnSecond(void)
 {
     if (!TimeService_Update()) {
         ShowError();
-        return;
     }
 
     if (!WeatherService_Update(Tick_GetMs())) {
@@ -92,42 +98,30 @@ static void OnSecond(void)
     Render();
 }
 
-// Temporary, until pages: the encoder dims the blue LED, a short press toggles
-// the green one, a long press the orange one
 static void OnTurn(int32_t steps)
 {
-    static int32_t level = 0;
-
-    level += steps * 100;
-
-    if (level < 0) {
-        level = 0;
-    } else if (level > (int32_t)BOARD_LED_LEVEL_MAX) {
-        level = BOARD_LED_LEVEL_MAX;
+    if (steps != 0) {
+        Navigator_Turn(steps);
+        Render();
     }
-
-    Board_LedSetLevel(BOARD_LED_BLUE, (uint16_t)level);
 }
 
 static void OnPress(PressAction press)
 {
-    static bool greenOn = false;
-    static bool orangeOn = false;
+    Navigator_Press(press);
 
-    switch (press) {
-    case PRESS_SHORT:
-        greenOn = !greenOn;
-        Board_LedSetLevel(BOARD_LED_GREEN, greenOn ? BOARD_LED_LEVEL_MAX : 0U);
-        break;
+    if (press != PRESS_NONE) {
+        Render();
+    }
+}
 
-    case PRESS_LONG:
-        orangeOn = !orangeOn;
-        Board_LedSetLevel(BOARD_LED_ORANGE, orangeOn ? BOARD_LED_LEVEL_MAX : 0U);
-        break;
+static void Render(void)
+{
+    Canvas_Clear(&canvas);
+    Navigator_Draw(&canvas);
 
-    case PRESS_NONE:
-    default:
-        break;
+    if (!Ssd1306_Update(&display, canvas.pixels, sizeof(canvas.pixels))) {
+        ShowError();
     }
 }
 
@@ -151,14 +145,4 @@ static void HandleTurn(void)
 static void HandleUiTick(void)
 {
     pendingEvents |= EVENT_UI_TICK;
-}
-
-static void Render(void)
-{
-    Canvas_Clear(&canvas);
-    ClockScreen_Draw(&canvas, TimeService_Now(), WeatherService_Latest());
-
-    if (!Ssd1306_Update(&display, canvas.pixels, sizeof(canvas.pixels))) {
-        ShowError();
-    }
 }

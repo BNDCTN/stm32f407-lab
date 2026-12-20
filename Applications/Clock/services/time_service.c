@@ -32,6 +32,17 @@ bool TimeService_Update(void)
     return true;
 }
 
+bool TimeService_Set(Ds3231DateTime dateTime)
+{
+    if (!Ds3231_SetDateTime(&rtc, &dateTime)) {
+        return false;
+    }
+
+    now = dateTime;
+    hasTime = true;
+    return true;
+}
+
 const Ds3231DateTime *TimeService_Now(void)
 {
     return hasTime ? &now : NULL;

@@ -5,7 +5,7 @@
 #include "font5x7.h"
 
 #define FIRST_CHAR  ' '
-#define LAST_CHAR   '~'
+#define LAST_CHAR   '\x7F'
 #define CHAR_COUNT  (LAST_CHAR - FIRST_CHAR + 1)
 
 // In ASCII order: the index is (character - FIRST_CHAR)
@@ -105,6 +105,7 @@ static const uint8_t glyphs[][FONT5X7_WIDTH] = {
     { 0x00, 0x00, 0x7F, 0x00, 0x00 },  // 124  |
     { 0x00, 0x41, 0x36, 0x08, 0x00 },  // 125  }
     { 0x08, 0x04, 0x08, 0x10, 0x08 },  // 126  ~
+    { 0x06, 0x09, 0x09, 0x06, 0x00 },  // 127  degree (DEL is not printed)
 };
 
 _Static_assert(sizeof(glyphs) / sizeof(glyphs[0]) == CHAR_COUNT,
