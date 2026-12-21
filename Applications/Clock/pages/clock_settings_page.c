@@ -8,7 +8,7 @@
 #include "navigator.h"
 #include "page.h"
 #include "services/time_service.h"
-#include "clock_view.h"
+#include "views/clock_view.h"
 #include "calendar.h"
 #include "confirm_page.h"
 

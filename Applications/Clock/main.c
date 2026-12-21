@@ -14,9 +14,11 @@
 #include "services/time_service.h"
 #include "services/weather_service.h"
 #include "services/settings_service.h"
+#include "services/history_service.h"
 #include "navigator.h"
 #include "pages/clock_page.h"
 #include "pages/weather_page.h"
+#include "pages/history_page.h"
 #include "pages/page.h"
 #include "wiring.h"
 
@@ -33,7 +35,7 @@ static Ssd1306 display;
 
 _Static_assert(sizeof(canvas.pixels) == SSD1306_FRAME_SIZE, "the canvas must match the display");
 
-static const Page *const pages[] = { &clockPage, &weatherPage };
+static const Page *const pages[] = { &clockPage, &weatherPage, &historyPage };
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
@@ -99,6 +101,8 @@ static void OnSecond(void)
     if (!WeatherService_Update(Tick_GetMs())) {
         ShowError();
     }
+
+    HistoryService_Update(TimeService_Now(), WeatherService_Latest());
 
     Render();
 }

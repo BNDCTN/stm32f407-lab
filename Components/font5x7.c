@@ -4,11 +4,11 @@
 
 #include "font5x7.h"
 
-#define FIRST_CHAR  ' '
-#define LAST_CHAR   '\x7F'
+#define FIRST_CHAR  32U     // space
+#define LAST_CHAR   130U
 #define CHAR_COUNT  (LAST_CHAR - FIRST_CHAR + 1)
 
-// In ASCII order: the index is (character - FIRST_CHAR)
+// In code order: the index is (character - FIRST_CHAR)
 static const uint8_t glyphs[][FONT5X7_WIDTH] = {
     { 0x00, 0x00, 0x00, 0x00, 0x00 },  //  32  space
     { 0x00, 0x00, 0x5F, 0x00, 0x00 },  //  33  !
@@ -106,6 +106,9 @@ static const uint8_t glyphs[][FONT5X7_WIDTH] = {
     { 0x00, 0x41, 0x36, 0x08, 0x00 },  // 125  }
     { 0x08, 0x04, 0x08, 0x10, 0x08 },  // 126  ~
     { 0x06, 0x09, 0x09, 0x06, 0x00 },  // 127  degree (DEL is not printed)
+    { 0x04, 0x02, 0x7F, 0x02, 0x04 },  // 128  arrow up
+    { 0x10, 0x20, 0x7F, 0x20, 0x10 },  // 129  arrow down
+    { 0x08, 0x08, 0x2A, 0x1C, 0x08 },  // 130  arrow right
 };
 
 _Static_assert(sizeof(glyphs) / sizeof(glyphs[0]) == CHAR_COUNT,
@@ -113,9 +116,11 @@ _Static_assert(sizeof(glyphs) / sizeof(glyphs[0]) == CHAR_COUNT,
 
 const uint8_t *Font5x7_GetGlyph(char character)
 {
-    if (character < FIRST_CHAR || character > LAST_CHAR) {
-        character = '?';
+    uint32_t code = (uint8_t)character;     // char may be signed
+
+    if (code < FIRST_CHAR || code > LAST_CHAR) {
+        code = '?';
     }
 
-    return glyphs[character - FIRST_CHAR];
+    return glyphs[code - FIRST_CHAR];
 }

@@ -88,9 +88,9 @@ Ask yourself:
 
 - **`main.c`** - the composition root: creates component instances, connects inputs to controllers, runs the loop. Makes no decisions itself.
 - **Controller** (`*_controller`) - decides what to do in response to an event and commands the components and the board.
-- **Service** (`services/*_service`) - owns a device and keeps its data up to date, in the background. Knows nothing about the screen: pages get the data from it through functions.
+- **Service** (`services/*_service`) - owns a device or data and keeps it up to date, in the background. Knows nothing about the screen: pages get the data from it through functions.
 - **Page** (`pages/*_page`) - one page of the user interface: draws the data of the services and handles the encoder and the button. Does not read devices itself.
-- **View** (`pages/*_view`) - drawing shared by several pages. Gets the data as parameters and does not know the services.
+- **View** (`views/*_view`) - drawing and formatting shared by several pages. Gets the data as parameters and does not know the services.
 - **Navigator** (`navigator`) - keeps the current page and the pages opened over it, and passes input to the top one.
 
 Files in subfolders include each other with the folder: `#include "services/time_service.h"`. The build adds the application folder to the include path only for the application's own files, so shared code still cannot include them.

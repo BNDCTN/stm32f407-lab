@@ -8,7 +8,7 @@ The repository holds several independent firmwares that share the same drivers.
 
 | Application | What it does | Connected by hand |
 |---|---|---|
-| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute. A rotary encoder switches the pages, its button opens the settings of a page. The weather settings are kept in an EEPROM. | SSD1306 128x64 (I2C), DS3231 module with an AT24C32 EEPROM, BMP280, rotary encoder |
+| **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute and draws a graph of the last 24 hours. A rotary encoder switches the pages, its button opens the settings of a page. The weather settings are kept in an EEPROM. | SSD1306 128x64 (I2C), DS3231 module with an AT24C32 EEPROM, BMP280, rotary encoder |
 | **Sandbox** | Button B1 switches the breathing animation of the on-board LEDs, a rotary encoder dims an external LED. | LED, rotary encoder |
 | **lcd_diag** | Stand-alone test of an ST7789 SPI display. Wiring and the meaning of the LEDs: [lcd_diag.c](Tools/lcd_diag/lcd_diag.c). | ST7789 display |
 
@@ -28,6 +28,8 @@ The repository holds several independent firmwares that share the same drivers.
 The modules share one I2C bus and need pull-up resistors on SCL and SDA. Most modules already have them.
 
 **Setting the time:** hold the encoder button on the clock page. Turn to change the selected field, press to go to the next one. After the year, choose SAVE or CANCEL. Holding the button goes back without saving.
+
+**Weather history:** the third page draws the last 24 hours, a short press switches between the pressure and the temperature. The history is kept in RAM, so it starts again after a power-off. The arrow after the pressure shows how it changed in the last 3 hours.
 
 If the DS3231 reports that its time was lost (on the first start, or after it was left without both power and battery), the firmware writes `initialTime` from [time_service.c](Applications/Clock/services/time_service.c).
 
@@ -76,7 +78,7 @@ The result is in `build/`.
 
 ```
 Applications/   firmwares: main.c, wiring.c (what is connected by hand), controllers;
-                larger ones split into services/ and pages/
+                larger ones split into services/, pages/ and views/
 Components/     button, encoder, press detector, canvas, font, calendar, LED effects, CRC-16, SSD1306, DS3231, BMP280, AT24C32: know nothing about the board
 BoardSupport/   what is soldered on the board: LEDs, button
 Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C

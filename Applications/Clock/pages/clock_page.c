@@ -7,7 +7,7 @@
 #include "fault.h"
 #include "services/time_service.h"
 #include "clock_settings_page.h"
-#include "clock_view.h"
+#include "views/clock_view.h"
 
 static void ClockPage_Draw(Canvas *canvas);
 static void ClockPage_OpenSettings(void);

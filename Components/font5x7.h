@@ -2,7 +2,7 @@
  * font5x7.h
  *
  * Fixed-width 5x7 font for the printable ASCII characters, 32 (space)..126 (~),
- * plus the degree sign in place of 127.
+ * plus the degree sign in place of 127 and three arrows after it.
  * Knows nothing about displays: it only gives the picture of a character.
  *
  * Glyph format: 5 bytes, one per column, left to right.
@@ -26,8 +26,11 @@
 #define FONT5X7_WIDTH   5U
 #define FONT5X7_HEIGHT  7U
 
-// A separate literal: "\x7F" "C", because "\x7FC" would be one hex escape
-#define FONT5X7_DEGREE  "\x7F"
+// Separate literals: "\x7F" "C", because "\x7FC" would be one hex escape
+#define FONT5X7_DEGREE       "\x7F"
+#define FONT5X7_ARROW_UP     "\x80"
+#define FONT5X7_ARROW_DOWN   "\x81"
+#define FONT5X7_ARROW_RIGHT  "\x82"
 
 // Returns FONT5X7_WIDTH bytes. A character the font does not have gives '?'
 const uint8_t *Font5x7_GetGlyph(char character);
