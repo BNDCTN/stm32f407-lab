@@ -11,7 +11,7 @@
 
 typedef void (*ConfirmCallback)(bool confirmed);
 
-// question: one line, up to 21 characters, must stay valid while the page is open.
+// question: one line, up to 18 characters, must stay valid while the page is open.
 // onAnswer runs after the page has closed. A long press goes back without calling it
 void ConfirmPage_Open(const char *question, ConfirmCallback onAnswer);
 

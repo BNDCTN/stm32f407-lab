@@ -20,6 +20,7 @@
 #define RANGE_Y         55U
 
 #define SPAN_MIN        10      // 1.0: noise must not fill the whole graph
+#define NO_VALUE        INT32_MIN
 
 _Static_assert(HISTORY_SIZE <= GRAPH_RIGHT, "the graph must fit on the screen");
 
@@ -30,9 +31,9 @@ typedef struct {
 
 static void HistoryPage_Draw(Canvas *canvas);
 static void HistoryPage_Select(void);
-static void HistoryPage_Load(uint32_t count);
-static Range HistoryPage_FindRange(uint32_t count);
-static void HistoryPage_DrawGraph(Canvas *canvas, uint32_t count, Range range);
+static uint32_t HistoryPage_Load(void);
+static Range HistoryPage_FindRange(void);
+static void HistoryPage_DrawGraph(Canvas *canvas, Range range);
 static void HistoryPage_DrawAxis(Canvas *canvas);
 static void HistoryPage_DrawRange(Canvas *canvas, Range range);
 
@@ -49,23 +50,19 @@ static void HistoryPage_Draw(Canvas *canvas)
 {
     ASSERT(canvas != NULL);
 
-    uint32_t count = HistoryService_Count();
-
     const char *title = showPressure ? "PRESSURE 24H" : "TEMPERATURE 24H";
 
     Canvas_DrawStringCentered(canvas, TITLE_Y, title, 1U);
     HistoryPage_DrawAxis(canvas);
 
-    if (count == 0U) {
+    if (HistoryPage_Load() == 0U) {
         Canvas_DrawStringCentered(canvas, 28U, "NO DATA YET", 1U);
         return;
     }
 
-    HistoryPage_Load(count);
+    Range range = HistoryPage_FindRange();
 
-    Range range = HistoryPage_FindRange(count);
-
-    HistoryPage_DrawGraph(canvas, count, range);
+    HistoryPage_DrawGraph(canvas, range);
     HistoryPage_DrawRange(canvas, range);
 }
 
@@ -74,23 +71,36 @@ static void HistoryPage_Select(void)
     showPressure = !showPressure;
 }
 
-static void HistoryPage_Load(uint32_t count)
+static uint32_t HistoryPage_Load(void)
 {
     const Settings *settings = SettingsService_Get();
+    uint32_t count = 0U;
 
-    for (uint32_t age = 0U; age < count; age++) {
+    for (uint32_t age = 0U; age < HISTORY_SIZE; age++) {
         const Bmp280Data *sample = HistoryService_Get(age);
+
+        if (sample == NULL) {
+            values[age] = NO_VALUE;
+            continue;
+        }
 
         values[age] = showPressure ? WeatherView_Pressure(sample, settings)
                                    : WeatherView_Temperature(sample);
+        count++;
     }
+
+    return count;
 }
 
-static Range HistoryPage_FindRange(uint32_t count)
+static Range HistoryPage_FindRange(void)
 {
-    Range range = { .min = values[0], .max = values[0] };
+    Range range = { .min = INT32_MAX, .max = INT32_MIN };
 
-    for (uint32_t age = 1U; age < count; age++) {
+    for (uint32_t age = 0U; age < HISTORY_SIZE; age++) {
+        if (values[age] == NO_VALUE) {
+            continue;
+        }
+
         if (values[age] < range.min) {
             range.min = values[age];
         }
@@ -103,8 +113,8 @@ static Range HistoryPage_FindRange(uint32_t count)
     return range;
 }
 
-// Each column goes from its own value to the previous one, so the line has no gaps
-static void HistoryPage_DrawGraph(Canvas *canvas, uint32_t count, Range range)
+// Each column goes from its own value to the previous one, so the line has no holes
+static void HistoryPage_DrawGraph(Canvas *canvas, Range range)
 {
     int32_t span = range.max - range.min;
     int32_t bottom = range.min;
@@ -115,11 +125,17 @@ static void HistoryPage_DrawGraph(Canvas *canvas, uint32_t count, Range range)
     }
 
     int32_t previousY = 0;
+    bool hasPrevious = false;
 
-    for (uint32_t age = 0U; age < count; age++) {
+    for (uint32_t age = 0U; age < HISTORY_SIZE; age++) {
+        if (values[age] == NO_VALUE) {
+            hasPrevious = false;
+            continue;
+        }
+
         int32_t y = GRAPH_BOTTOM - (values[age] - bottom) * (GRAPH_BOTTOM - GRAPH_TOP) / span;
 
-        if (age == 0U) {
+        if (!hasPrevious) {
             previousY = y;
         }
 
@@ -131,6 +147,7 @@ static void HistoryPage_DrawGraph(Canvas *canvas, uint32_t count, Range range)
         }
 
         previousY = y;
+        hasPrevious = true;
     }
 }
 

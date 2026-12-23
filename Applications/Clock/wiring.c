@@ -10,9 +10,15 @@
 #include "i2c.h"
 #include "rcc.h"
 #include "tick.h"
+#include "pwm.h"
+#include "dma.h"
 #include "stm32f407xx.h"
 
+#define GPIO_AF2_TIM3_4_5    2U
 #define GPIO_AF4_I2C1_2_3    4U
+#define SIGNAL_TIM           TIM3
+#define SIGNAL_TIM_CH        2U
+#define SIGNAL_PWM_HZ        1000U
 #define DEVICES_I2C          I2C1
 #define DEVICES_I2C_BUS_HZ   400000U
 #define DISPLAY_I2C_ADDRESS  0x3CU  // 7-bit, some modules have 0x3D
@@ -32,8 +38,18 @@ static const GpioPin encoderAPin = { GPIOE, 7U };       // PE7
 static const GpioPin encoderBPin = { GPIOE, 8U };       // PE8
 static const GpioPin encoderButtonPin = { GPIOE, 10U }; // PE10
 
+// PA7 also goes to the accelerometer (SPI1_MOSI)
+static const GpioPin signalPin = { GPIOA, 7U };  // PA7 - TIM3_CH2
+
+static const DmaConfig signalDma = {
+    .stream = DMA1_Stream2,
+    .channel = 5U,          // TIM3_UP
+    .itemSize = DMA_ITEM_16BIT,
+};
+
 static bool devicesReady = false;
 static bool encoderReady = false;
+static bool signalReady = false;
 
 static void Wiring_ReleaseBus(void);
 static void Wiring_WaitMs(uint32_t ms);
@@ -150,6 +166,41 @@ bool Wiring_EncoderButtonIsPressed(void)
 {
     ASSERT(encoderReady);
     return !Gpio_Read(encoderButtonPin);
+}
+
+void Wiring_SignalInit(void)
+{
+    Rcc_EnableClocks(RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_DMA1EN, RCC_APB1ENR_TIM3EN, 0U);
+
+    Pwm_Init(SIGNAL_TIM, SIGNAL_PWM_HZ);
+    Pwm_EnableChannel(SIGNAL_TIM, SIGNAL_TIM_CH);
+    Gpio_Configure(signalPin, GPIO_ALTERNATE, GPIO_PULL_NONE,
+                   GPIO_PUSH_PULL, GPIO_SPEED_LOW, GPIO_AF2_TIM3_4_5);
+
+    Pwm_Start(SIGNAL_TIM);
+
+    signalReady = true;
+}
+
+void Wiring_SignalPlay(const uint16_t *pattern, uint16_t size, bool loop)
+{
+    ASSERT(signalReady);
+
+    DmaConfig dma = signalDma;
+    dma.mode = loop ? DMA_MODE_CIRCULAR : DMA_MODE_ONCE;
+
+    volatile void *duty = Pwm_GetDutyAddress(SIGNAL_TIM, SIGNAL_TIM_CH);
+
+    Dma_StartToPeripheral(&dma, duty, pattern, size);
+    Pwm_EnableDmaRequest(SIGNAL_TIM);
+}
+
+void Wiring_SignalStop(void)
+{
+    ASSERT(signalReady);
+
+    Dma_Stop(signalDma.stream);
+    Pwm_SetDuty(SIGNAL_TIM, SIGNAL_TIM_CH, 0U);
 }
 
 // Reset or flashing can stop the CPU in the middle of a read. The device does not

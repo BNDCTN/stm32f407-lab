@@ -49,6 +49,7 @@ static const Page confirmPage = {
 void ConfirmPage_Open(const char *question, ConfirmCallback onAnswer)
 {
     ASSERT(question != NULL);
+    ASSERT(Canvas_StringWidth(question, 1U) <= PAGE_TOP_LINE_WIDTH);
     ASSERT(onAnswer != NULL);
 
     message = question;

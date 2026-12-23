@@ -17,6 +17,8 @@
  *   button (SW)       PE10
  *   common pin, GND   GND
  *
+ *   signal LED (through a resistor)    PA7
+ *
  * The I2C read and write functions block until the transfer is done and return false
  * if the device did not answer. Do not call them from event handlers (ASSERT).
  */
@@ -68,5 +70,16 @@ bool Wiring_EncoderChannelBIsHigh(void);
 
 // Raw level, not debounced
 bool Wiring_EncoderButtonIsPressed(void);
+
+// --- Signal ---
+
+// Occupies TIM3 and DMA1 Stream2
+void Wiring_SignalInit(void);
+
+// pattern: duty 0..1000, one value per millisecond, static: DMA reads it.
+// Played once, the output keeps the last value: end it with 0
+void Wiring_SignalPlay(const uint16_t *pattern, uint16_t size, bool loop);
+
+void Wiring_SignalStop(void);
 
 #endif /* WIRING_H_ */

@@ -25,11 +25,11 @@ uint8_t Calendar_DaysInMonth(uint16_t year, uint8_t month)
     return days[month - 1U];
 }
 
-uint8_t Calendar_Weekday(uint16_t year, uint8_t month, uint8_t day)
+uint32_t Calendar_DaysSince2000(uint16_t year, uint8_t month, uint8_t day)
 {
     ASSERT(day >= 1U && day <= Calendar_DaysInMonth(year, month));
 
-    uint32_t days = day - 1U;       // since 01.01.2000, a Saturday
+    uint32_t days = day - 1U;
 
     for (uint16_t y = FIRST_YEAR; y < year; y++) {
         days += Calendar_IsLeapYear(y) ? 366U : 365U;
@@ -38,7 +38,14 @@ uint8_t Calendar_Weekday(uint16_t year, uint8_t month, uint8_t day)
         days += Calendar_DaysInMonth(year, m);
     }
 
-    return (uint8_t)((days + 5U) % 7U + 1U);
+    return days;
+}
+
+uint8_t Calendar_Weekday(uint16_t year, uint8_t month, uint8_t day)
+{
+    uint32_t days = Calendar_DaysSince2000(year, month, day);
+
+    return (uint8_t)((days + 5U) % 7U + 1U);       // 01.01.2000 is a Saturday
 }
 
 // Enough for 2000..2099: 2000 is a leap year

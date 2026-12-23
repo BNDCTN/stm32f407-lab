@@ -1,14 +1,16 @@
 /*
  * history_service.h - Clock
  *
- * Weather of the last 24 hours, one sample every 12 minutes. Kept in RAM:
- * starts empty after a reset.
+ * Weather of the last 24 hours, one sample every 12 minutes. Kept in the EEPROM too,
+ * so it comes back after a power-off. The time without power stays a gap.
  */
 
 #ifndef HISTORY_SERVICE_H_
 #define HISTORY_SERVICE_H_
 
+#include <stdbool.h>
 #include <stdint.h>
+#include "at24c32.h"
 #include "bmp280.h"
 #include "ds3231.h"
 
@@ -22,16 +24,18 @@ typedef enum {
     PRESSURE_TREND_RISING,
 } PressureTrend;
 
-// Call once a second. NULL: there is no data yet
-void HistoryService_Update(const Ds3231DateTime *now, const Bmp280Data *weather);
+// Without this call the history works, but is lost at power-off.
+// storage: static, shared with the other services.
+// Returns false if the storage did not answer
+bool HistoryService_Init(At24c32 *storage);
 
-// 0..HISTORY_SIZE
-uint32_t HistoryService_Count(void);
+// Call once a second. Returns false if the storage did not answer
+bool HistoryService_Update(const Ds3231DateTime *now, const Bmp280Data *weather);
 
-// age: 0 is the newest sample, must be less than the count (ASSERT)
+// age: 0 is the current 12 minutes. NULL: no sample for that time
 const Bmp280Data *HistoryService_Get(uint32_t age);
 
-// Change over the last 3 hours, unknown until the history is that long
+// Change over the last 3 hours
 PressureTrend HistoryService_PressureTrend(void);
 
 #endif /* HISTORY_SERVICE_H_ */

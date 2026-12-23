@@ -31,6 +31,7 @@
 #define FONT5X7_ARROW_UP     "\x80"
 #define FONT5X7_ARROW_DOWN   "\x81"
 #define FONT5X7_ARROW_RIGHT  "\x82"
+#define FONT5X7_BELL         "\x83"
 
 // Returns FONT5X7_WIDTH bytes. A character the font does not have gives '?'
 const uint8_t *Font5x7_GetGlyph(char character);

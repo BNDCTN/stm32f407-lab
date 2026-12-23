@@ -7,9 +7,10 @@
 #include "at24c32.h"
 #include "fault.h"
 
-#define MEMORY_SIZE     4096U
-#define PAGE_SIZE       32U
 #define ADDRESS_SIZE    2U
+#define READY_ATTEMPTS  1000U   // a missed acknowledge takes ~25 us at 400 kHz: ~25 ms in all
+
+static bool At24c32_WaitReady(At24c32 *eeprom);
 
 void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write write)
 {
@@ -19,33 +20,66 @@ void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write writ
 
     eeprom->writeRead = writeRead;
     eeprom->write = write;
+    eeprom->busy = false;
 }
 
-bool At24c32_Read(const At24c32 *eeprom, uint16_t address, uint8_t *data, uint32_t size)
+bool At24c32_Read(At24c32 *eeprom, uint16_t address, uint8_t *data, uint32_t size)
 {
     ASSERT(eeprom != NULL);
     ASSERT(eeprom->writeRead != NULL);
     ASSERT(data != NULL);
-    ASSERT(size > 0U && size <= MEMORY_SIZE);
-    ASSERT(address + size <= MEMORY_SIZE);
+    ASSERT(size > 0U && size <= AT24C32_SIZE);
+    ASSERT(address + size <= AT24C32_SIZE);
+
+    if (!At24c32_WaitReady(eeprom)) {
+        return false;
+    }
 
     const uint8_t addressBytes[ADDRESS_SIZE] = { (uint8_t)(address >> 8), (uint8_t)address };
 
     return eeprom->writeRead(addressBytes, sizeof(addressBytes), data, size);
 }
 
-bool At24c32_Write(const At24c32 *eeprom, uint16_t address, const uint8_t *data, uint32_t size)
+bool At24c32_Write(At24c32 *eeprom, uint16_t address, const uint8_t *data, uint32_t size)
 {
     ASSERT(eeprom != NULL);
     ASSERT(eeprom->write != NULL);
     ASSERT(data != NULL);
-    ASSERT(size > 0U && size <= PAGE_SIZE);
-    ASSERT(address < MEMORY_SIZE);
-    ASSERT(address % PAGE_SIZE + size <= PAGE_SIZE);
+    ASSERT(size > 0U && size <= AT24C32_PAGE_SIZE);
+    ASSERT(address < AT24C32_SIZE);
+    ASSERT(address % AT24C32_PAGE_SIZE + size <= AT24C32_PAGE_SIZE);
 
-    uint8_t buffer[ADDRESS_SIZE + PAGE_SIZE] = { (uint8_t)(address >> 8), (uint8_t)address };
+    if (!At24c32_WaitReady(eeprom)) {
+        return false;
+    }
+
+    uint8_t buffer[ADDRESS_SIZE + AT24C32_PAGE_SIZE] = {
+        (uint8_t)(address >> 8), (uint8_t)address
+    };
 
     memcpy(&buffer[ADDRESS_SIZE], data, size);
 
+    // Bytes accepted before a failure are programmed too
+    eeprom->busy = true;
+
     return eeprom->write(buffer, ADDRESS_SIZE + size);
+}
+
+// Acknowledge polling: while the chip writes, it does not answer its address
+static bool At24c32_WaitReady(At24c32 *eeprom)
+{
+    static const uint8_t probe[ADDRESS_SIZE] = { 0U, 0U };
+
+    if (!eeprom->busy) {
+        return true;
+    }
+
+    for (uint32_t attempt = 0U; attempt < READY_ATTEMPTS; attempt++) {
+        if (eeprom->write(probe, sizeof(probe))) {
+            eeprom->busy = false;
+            return true;
+        }
+    }
+
+    return false;
 }

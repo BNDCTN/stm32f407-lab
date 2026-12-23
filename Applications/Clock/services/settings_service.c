@@ -5,39 +5,44 @@
 #include <stddef.h>
 #include "settings_service.h"
 #include "crc16.h"
+#include "storage_map.h"
 #include "fault.h"
 
-#define STORAGE_ADDRESS     0U
-#define FORMAT_VERSION      1U      // change it together with StoredSettings
+#define FORMAT_VERSION      2U      // change it together with StoredSettings
 
 typedef struct {
     uint8_t version;
     uint8_t pressureUnit;
     uint16_t altitude;
+    uint8_t alarmEnabled;
+    uint8_t alarmHours;
+    uint8_t alarmMinutes;
+    uint8_t reserved;
     uint16_t checksum;              // of everything above
 } StoredSettings;
 
-_Static_assert(sizeof(StoredSettings) == 6U, "no padding: the checksum would include it");
+_Static_assert(sizeof(StoredSettings) == 10U, "no padding: the checksum would include it");
+_Static_assert(sizeof(StoredSettings) <= STORAGE_SETTINGS_SIZE, "the settings must fit their area");
 
 static Settings current = {
     .pressureUnit = PRESSURE_UNIT_HPA,
     .altitude = 0U,
+    .alarm = { .enabled = false, .hours = 7U, .minutes = 0U },
 };
 
-static At24c32 eeprom;
+static At24c32 *eeprom = NULL;
 
 static uint16_t SettingsService_Checksum(const StoredSettings *stored);
 
-bool SettingsService_Init(At24c32WriteRead writeRead, At24c32Write write)
+bool SettingsService_Init(At24c32 *storage)
 {
-    ASSERT(writeRead != NULL);
-    ASSERT(write != NULL);
+    ASSERT(storage != NULL);
 
-    At24c32_Init(&eeprom, writeRead, write);
+    eeprom = storage;
 
     StoredSettings stored;
 
-    if (!At24c32_Read(&eeprom, STORAGE_ADDRESS, (uint8_t *)&stored, sizeof(stored))) {
+    if (!At24c32_Read(eeprom, STORAGE_SETTINGS_ADDRESS, (uint8_t *)&stored, sizeof(stored))) {
         return false;
     }
 
@@ -45,6 +50,9 @@ bool SettingsService_Init(At24c32WriteRead writeRead, At24c32Write write)
         && stored.checksum == SettingsService_Checksum(&stored)) {
         current.pressureUnit = (PressureUnit)stored.pressureUnit;
         current.altitude = stored.altitude;
+        current.alarm.enabled = stored.alarmEnabled != 0U;
+        current.alarm.hours = stored.alarmHours;
+        current.alarm.minutes = stored.alarmMinutes;
     }
 
     return true;
@@ -54,16 +62,20 @@ bool SettingsService_Save(const Settings *settings)
 {
     ASSERT(settings != NULL);
 
-    if (eeprom.write != NULL) {
+    if (eeprom != NULL) {
         StoredSettings stored = {
             .version = FORMAT_VERSION,
             .pressureUnit = (uint8_t)settings->pressureUnit,
             .altitude = settings->altitude,
+            .alarmEnabled = settings->alarm.enabled ? 1U : 0U,
+            .alarmHours = settings->alarm.hours,
+            .alarmMinutes = settings->alarm.minutes,
         };
 
         stored.checksum = SettingsService_Checksum(&stored);
 
-        if (!At24c32_Write(&eeprom, STORAGE_ADDRESS, (const uint8_t *)&stored, sizeof(stored))) {
+        if (!At24c32_Write(eeprom, STORAGE_SETTINGS_ADDRESS,
+                           (const uint8_t *)&stored, sizeof(stored))) {
             return false;
         }
     }
