@@ -19,6 +19,9 @@ void NotificationService_Init(NotificationPlay play, NotificationStop stop);
 // One short beep, ends by itself. Ignored while the alarm rings
 void NotificationService_Beep(void);
 
+// Like Beep, but longer: for an event, not for a tick of a countdown
+void NotificationService_BeepLong(void);
+
 void NotificationService_StartAlarm(void);
 
 void NotificationService_StopAlarm(void);

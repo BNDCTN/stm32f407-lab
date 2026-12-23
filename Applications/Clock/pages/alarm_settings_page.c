@@ -9,10 +9,10 @@
 #include "navigator.h"
 #include "page.h"
 #include "services/settings_service.h"
-#include "views/alarm_view.h"
+#include "views/big_time_view.h"
 
 static Settings draft;
-static AlarmField field;
+static BigTimeField field;
 
 static void AlarmSettingsPage_Draw(Canvas *canvas);
 static void AlarmSettingsPage_Turn(int32_t steps);
@@ -30,7 +30,7 @@ static const Page alarmSettingsPage = {
 void AlarmSettingsPage_Open(void)
 {
     draft = *SettingsService_Get();
-    field = ALARM_FIELD_HOURS;
+    field = BIG_TIME_FIELD_LEFT;
 
     Navigator_Open(&alarmSettingsPage);
 }
@@ -39,18 +39,18 @@ static void AlarmSettingsPage_Draw(Canvas *canvas)
 {
     ASSERT(canvas != NULL);
 
-    AlarmView_Draw(canvas, "SET ALARM", draft.alarm.hours, draft.alarm.minutes);
-    AlarmView_Highlight(canvas, field);
+    BigTimeView_Draw(canvas, "SET ALARM", draft.alarm.hours, draft.alarm.minutes);
+    BigTimeView_Highlight(canvas, field);
 }
 
 static void AlarmSettingsPage_Turn(int32_t steps)
 {
     switch (field) {
-    case ALARM_FIELD_HOURS:
+    case BIG_TIME_FIELD_LEFT:
         draft.alarm.hours = AlarmSettingsPage_Wrap(draft.alarm.hours + steps, 24);
         break;
 
-    case ALARM_FIELD_MINUTES:
+    case BIG_TIME_FIELD_RIGHT:
         draft.alarm.minutes = AlarmSettingsPage_Wrap(draft.alarm.minutes + steps, 60);
         break;
 
@@ -61,7 +61,7 @@ static void AlarmSettingsPage_Turn(int32_t steps)
 
 static void AlarmSettingsPage_Next(void)
 {
-    if (field < ALARM_FIELD_COUNT - 1) {
+    if (field < BIG_TIME_FIELD_COUNT - 1) {
         field++;
         return;
     }

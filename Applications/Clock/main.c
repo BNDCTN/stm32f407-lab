@@ -18,11 +18,13 @@
 #include "services/history_service.h"
 #include "services/alarm_service.h"
 #include "services/notification_service.h"
+#include "services/timer_service.h"
 #include "navigator.h"
 #include "pages/clock_page.h"
 #include "pages/weather_page.h"
 #include "pages/history_page.h"
 #include "pages/alarm_page.h"
+#include "pages/timer_page.h"
 #include "pages/page.h"
 #include "wiring.h"
 
@@ -44,7 +46,8 @@ _Static_assert(sizeof(canvas.pixels) == SSD1306_FRAME_SIZE, "the canvas must mat
 _Static_assert(STATUS_ICON_X > PAGE_STATUS_X, "the icon must stay in the status corner");
 _Static_assert(STATUS_ICON_Y + FONT5X7_HEIGHT <= PAGE_STATUS_HEIGHT, "the icon is too low");
 
-static const Page *const pages[] = { &clockPage, &weatherPage, &historyPage, &alarmPage };
+static const Page *const pages[] = { &clockPage, &weatherPage, &historyPage, &alarmPage,
+                                      &timerPage };
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
@@ -137,6 +140,8 @@ static void OnSecond(void)
     default:
         break;
     }
+
+    TimerService_Update();
 
     Render();
 }

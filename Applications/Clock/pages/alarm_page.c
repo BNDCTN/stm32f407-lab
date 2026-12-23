@@ -10,7 +10,7 @@
 #include "services/alarm_service.h"
 #include "services/settings_service.h"
 #include "services/time_service.h"
-#include "views/alarm_view.h"
+#include "views/big_time_view.h"
 
 #define STATUS_Y    52U
 
@@ -48,7 +48,7 @@ static void AlarmPage_Draw(Canvas *canvas)
 
     const AlarmSettings *alarm = &SettingsService_Get()->alarm;
 
-    AlarmView_Draw(canvas, "ALARM", alarm->hours, alarm->minutes);
+    BigTimeView_Draw(canvas, "ALARM", alarm->hours, alarm->minutes);
     Canvas_DrawStringCentered(canvas, STATUS_Y, alarm->enabled ? "ON" : "OFF", 1U);
 }
 
@@ -68,7 +68,7 @@ static void AlarmPage_DrawRinging(Canvas *canvas)
     const Ds3231DateTime *now = TimeService_Now();
     ASSERT(now != NULL);
 
-    AlarmView_Draw(canvas, "WAKE UP!", now->hours, now->minutes);
+    BigTimeView_Draw(canvas, "WAKE UP!", now->hours, now->minutes);
     Canvas_DrawStringCentered(canvas, STATUS_Y, "PRESS TO STOP", 1U);
 
     if (now->seconds % 2U != 0U) {
