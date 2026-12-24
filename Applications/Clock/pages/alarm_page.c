@@ -36,10 +36,10 @@ void AlarmPage_OpenRinging(void)
     Navigator_Open(&ringingPage);
 }
 
-// The ringing page opens nothing over itself, so it is on top
+// Not always on top: the finished timer can open over it
 void AlarmPage_CloseRinging(void)
 {
-    Navigator_Close();
+    Navigator_Remove(&ringingPage);
 }
 
 static void AlarmPage_Draw(Canvas *canvas)

@@ -19,18 +19,24 @@
 #include "services/alarm_service.h"
 #include "services/notification_service.h"
 #include "services/timer_service.h"
+#include "services/stopwatch_service.h"
 #include "navigator.h"
 #include "pages/clock_page.h"
 #include "pages/weather_page.h"
 #include "pages/history_page.h"
 #include "pages/alarm_page.h"
 #include "pages/timer_page.h"
+#include "pages/stopwatch_page.h"
 #include "pages/page.h"
 #include "wiring.h"
 
 #define UI_TICK_MS          10U
-#define STATUS_ICON_X       (CANVAS_WIDTH - 3U - FONT5X7_WIDTH)
+#define STOPWATCH_REDRAW_TICKS  10U     // every 100 ms: the tenths of a second
+#define STATUS_MARGIN       3U
+#define STATUS_ICON_GAP     3U
+#define STATUS_ICON_STEP    (FONT5X7_WIDTH + STATUS_ICON_GAP)
 #define STATUS_ICON_Y       4U
+#define ALARM_ICON_X        (CANVAS_WIDTH - STATUS_MARGIN - FONT5X7_WIDTH)
 
 enum {
     EVENT_SECOND  = 1U << 0,
@@ -43,11 +49,14 @@ static Ssd1306 display;
 static At24c32 storage;
 
 _Static_assert(sizeof(canvas.pixels) == SSD1306_FRAME_SIZE, "the canvas must match the display");
-_Static_assert(STATUS_ICON_X > PAGE_STATUS_X, "the icon must stay in the status corner");
+_Static_assert(STATUS_MARGIN + STATUS_ICON_STEP + FONT5X7_WIDTH <= PAGE_STATUS_WIDTH,
+               "two icons must fit in the left corner");
+_Static_assert(ALARM_ICON_X >= CANVAS_WIDTH - PAGE_STATUS_WIDTH,
+               "the alarm icon must stay in the right corner");
 _Static_assert(STATUS_ICON_Y + FONT5X7_HEIGHT <= PAGE_STATUS_HEIGHT, "the icon is too low");
 
 static const Page *const pages[] = { &clockPage, &weatherPage, &historyPage, &alarmPage,
-                                      &timerPage };
+                                      &timerPage, &stopwatchPage };
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
@@ -55,6 +64,7 @@ static volatile uint32_t pendingEvents = EVENT_SECOND;
 static void OnSecond(void);
 static void OnTurn(int32_t steps);
 static void OnPress(PressAction press);
+static void OnUiTick(void);
 static void ShowError(void);
 static void HandleClockInterrupt(void);
 static void HandleTurn(void);
@@ -69,6 +79,9 @@ int main(void)
     Wiring_DevicesInit();
     Wiring_SignalInit();
     NotificationService_Init(Wiring_SignalPlay, Wiring_SignalStop);
+    Wiring_StopwatchInit();
+    StopwatchService_Init(Wiring_StopwatchStart, Wiring_StopwatchStop, Wiring_StopwatchReset,
+                          Wiring_StopwatchReadMs);
 
     At24c32_Init(&storage, Wiring_StorageWriteRead, Wiring_StorageWrite);
 
@@ -108,7 +121,7 @@ int main(void)
         }
 
         if ((events & EVENT_UI_TICK) != 0U) {
-            OnPress(Controls_UpdateButton(Tick_GetMs()));
+            OnUiTick();
         }
     }
 }
@@ -141,7 +154,13 @@ static void OnSecond(void)
         break;
     }
 
+    bool timerWasFinished = TimerService_State() == TIMER_STATE_FINISHED;
+
     TimerService_Update();
+
+    if (!timerWasFinished && TimerService_State() == TIMER_STATE_FINISHED) {
+        TimerPage_OpenFinished();
+    }
 
     Render();
 }
@@ -163,6 +182,26 @@ static void OnPress(PressAction press)
     }
 }
 
+static void OnUiTick(void)
+{
+    static uint32_t ticksSinceRedraw = 0U;
+
+    OnPress(Controls_UpdateButton(Tick_GetMs()));
+
+    ticksSinceRedraw++;
+
+    if (ticksSinceRedraw < STOPWATCH_REDRAW_TICKS) {
+        return;
+    }
+
+    ticksSinceRedraw = 0U;
+
+    if (Navigator_IsActive(&stopwatchPage) &&
+        StopwatchService_State() == STOPWATCH_STATE_RUNNING) {
+        Render();
+    }
+}
+
 static void Render(void)
 {
     Canvas_Clear(&canvas);
@@ -174,10 +213,23 @@ static void Render(void)
     }
 }
 
+// Left corner: what is counting now. Right corner: the alarm is on
 static void DrawStatus(Canvas *target)
 {
+    uint8_t x = STATUS_MARGIN;
+    TimerState timer = TimerService_State();
+
+    if (timer == TIMER_STATE_STARTING || timer == TIMER_STATE_RUNNING) {
+        Canvas_DrawString(target, x, STATUS_ICON_Y, FONT5X7_HOURGLASS);
+        x = (uint8_t)(x + STATUS_ICON_STEP);
+    }
+
+    if (StopwatchService_State() == STOPWATCH_STATE_RUNNING) {
+        Canvas_DrawString(target, x, STATUS_ICON_Y, FONT5X7_STOPWATCH);
+    }
+
     if (SettingsService_Get()->alarm.enabled) {
-        Canvas_DrawString(target, STATUS_ICON_X, STATUS_ICON_Y, FONT5X7_BELL);
+        Canvas_DrawString(target, ALARM_ICON_X, STATUS_ICON_Y, FONT5X7_BELL);
     }
 }
 

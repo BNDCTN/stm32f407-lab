@@ -112,6 +112,31 @@ void Navigator_Close(void)
     free(closed);
 }
 
+void Navigator_Remove(const Page *page)
+{
+    ASSERT(page != NULL);
+
+    PageStack **link = &stack;
+
+    while (*link != NULL && (*link)->page != page) {
+        link = &(*link)->opener;
+    }
+
+    ASSERT(*link != NULL);
+
+    PageStack *removed = *link;
+
+    *link = removed->opener;
+    free(removed);
+}
+
+bool Navigator_IsActive(const Page *page)
+{
+    ASSERT(pageList != NULL);
+
+    return Navigator_ActivePage() == page;
+}
+
 static void Navigator_Run(NavigatorAction action)
 {
     if (action != NULL) {

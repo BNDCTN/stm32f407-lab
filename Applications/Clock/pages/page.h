@@ -9,10 +9,10 @@
 
 #include "canvas.h"
 
-// Pages leave the top right corner empty for the status icons (main.c)
-#define PAGE_STATUS_X           119U
+// Pages leave both top corners empty for the status icons (main.c)
+#define PAGE_STATUS_WIDTH       16U
 #define PAGE_STATUS_HEIGHT      11U
-#define PAGE_TOP_LINE_WIDTH     (CANVAS_WIDTH - 2U * (CANVAS_WIDTH - PAGE_STATUS_X))
+#define PAGE_TOP_LINE_WIDTH     (CANVAS_WIDTH - 2U * PAGE_STATUS_WIDTH)
 
 typedef struct {
     void (*draw)(Canvas *canvas);

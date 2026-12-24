@@ -12,4 +12,7 @@
 
 extern const Page timerPage;
 
+// Opens over any page when the time is up. Any press resets the timer and goes back
+void TimerPage_OpenFinished(void);
+
 #endif /* TIMER_PAGE_H_ */

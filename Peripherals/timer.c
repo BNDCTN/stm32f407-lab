@@ -47,20 +47,13 @@ void Timer_StartPeriodic(TIM_TypeDef *tim, uint32_t periodMs, uint32_t priority,
     ASSERT(priority < (1UL << __NVIC_PRIO_BITS));
     ASSERT(callback != NULL);
 
-    uint32_t divider = Timer_GetApb1ClockHz() / TIMER_COUNT_HZ;
-    ASSERT(divider >= 1U && divider <= PSC_MAX_DIVIDER);
-
     tim->CR1 &= ~TIM_CR1_CEN;
     tim->DIER &= ~TIM_DIER_UIE;
     callbacks[index] = callback;
 
-    tim->PSC = divider - 1U;
     tim->ARR = periodMs * TICKS_PER_MS - 1U;
 
-    // PSC is buffered: only an update event loads it. UG also sets UIF,
-    // which would fire the interrupt at once, so the flag is dropped (rc_w0).
-    tim->EGR = TIM_EGR_UG;
-    tim->SR = ~TIM_SR_UIF;
+    Timer_SetTickHz(tim, TIMER_COUNT_HZ);
 
     NVIC_ClearPendingIRQ(irq);
     NVIC_SetPriority(irq, priority);
@@ -68,6 +61,21 @@ void Timer_StartPeriodic(TIM_TypeDef *tim, uint32_t periodMs, uint32_t priority,
 
     tim->DIER |= TIM_DIER_UIE;
     tim->CR1 |= TIM_CR1_CEN;
+}
+
+void Timer_SetTickHz(TIM_TypeDef *tim, uint32_t tickHz)
+{
+    ASSERT(tickHz > 0U);
+
+    uint32_t divider = Timer_GetApb1ClockHz() / tickHz;
+    ASSERT(divider >= 1U && divider <= PSC_MAX_DIVIDER);
+
+    tim->PSC = divider - 1U;
+
+    // PSC is buffered: only an update event loads it. UG also sets UIF,
+    // which would fire the interrupt at once, so the flag is dropped (rc_w0).
+    tim->EGR = TIM_EGR_UG;
+    tim->SR = ~TIM_SR_UIF;
 }
 
 static TimerIndex Timer_GetIndex(const TIM_TypeDef *tim)

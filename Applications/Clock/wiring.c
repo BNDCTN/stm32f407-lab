@@ -12,6 +12,7 @@
 #include "tick.h"
 #include "pwm.h"
 #include "dma.h"
+#include "counter.h"
 #include "stm32f407xx.h"
 
 #define GPIO_AF2_TIM3_4_5    2U
@@ -19,6 +20,9 @@
 #define SIGNAL_TIM           TIM3
 #define SIGNAL_TIM_CH        2U
 #define SIGNAL_PWM_HZ        1000U
+#define STOPWATCH_TIM        TIM5
+#define STOPWATCH_TICK_HZ    10000U  // not 1 kHz: with a faster clock it would not fit the PSC
+#define STOPWATCH_TICKS_PER_MS  (STOPWATCH_TICK_HZ / 1000U)
 #define DEVICES_I2C          I2C1
 #define DEVICES_I2C_BUS_HZ   400000U
 #define DISPLAY_I2C_ADDRESS  0x3CU  // 7-bit, some modules have 0x3D
@@ -50,6 +54,7 @@ static const DmaConfig signalDma = {
 static bool devicesReady = false;
 static bool encoderReady = false;
 static bool signalReady = false;
+static bool stopwatchReady = false;
 
 static void Wiring_ReleaseBus(void);
 static void Wiring_WaitMs(uint32_t ms);
@@ -201,6 +206,40 @@ void Wiring_SignalStop(void)
 
     Dma_Stop(signalDma.stream);
     Pwm_SetDuty(SIGNAL_TIM, SIGNAL_TIM_CH, 0U);
+}
+
+void Wiring_StopwatchInit(void)
+{
+    Rcc_EnableClocks(0U, RCC_APB1ENR_TIM5EN, 0U);
+    Rcc_ResetApb1(RCC_APB1RSTR_TIM5RST);
+
+    Counter_Init(STOPWATCH_TIM, STOPWATCH_TICK_HZ);
+
+    stopwatchReady = true;
+}
+
+void Wiring_StopwatchStart(void)
+{
+    ASSERT(stopwatchReady);
+    Counter_Start(STOPWATCH_TIM);
+}
+
+void Wiring_StopwatchStop(void)
+{
+    ASSERT(stopwatchReady);
+    Counter_Stop(STOPWATCH_TIM);
+}
+
+void Wiring_StopwatchReset(void)
+{
+    ASSERT(stopwatchReady);
+    Counter_Reset(STOPWATCH_TIM);
+}
+
+uint32_t Wiring_StopwatchReadMs(void)
+{
+    ASSERT(stopwatchReady);
+    return Counter_Read(STOPWATCH_TIM) / STOPWATCH_TICKS_PER_MS;
 }
 
 // Reset or flashing can stop the CPU in the middle of a read. The device does not

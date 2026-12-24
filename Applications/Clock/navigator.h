@@ -8,6 +8,7 @@
 #ifndef NAVIGATOR_H_
 #define NAVIGATOR_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "canvas.h"
 #include "pages/page.h"
@@ -29,6 +30,13 @@ void Navigator_Open(const Page *page);
 // Goes back to the page below. Only when a page is opened (ASSERT)
 void Navigator_Close(void);
 
+// Closes the top opened copy of page, also from under other opened pages.
+// Only when that page is opened (ASSERT)
+void Navigator_Remove(const Page *page);
+
 void Navigator_Draw(Canvas *canvas);
+
+// The page that gets the input and is drawn: the top opened one, or the current one
+bool Navigator_IsActive(const Page *page);
 
 #endif /* NAVIGATOR_H_ */

@@ -41,7 +41,6 @@ static const TimerState transitions[TIMER_STATE_COUNT][TIMER_EVENT_COUNT] = {
     },
 
     [TIMER_STATE_FINISHED] = {
-        [TIMER_EVENT_START] = TIMER_STATE_STARTING,
         [TIMER_EVENT_STOP] = TIMER_STATE_IDLE
     }
 };
@@ -102,7 +101,6 @@ void TimerService_Start(void)
     if (duration == 0U) {
         return;
     }
-    startBeepsLeft = START_BEEPS;
     TimerService_ProcessEvent(TIMER_EVENT_START);
 }
 

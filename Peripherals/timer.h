@@ -31,4 +31,6 @@ uint32_t Timer_GetApb1ClockHz(void);
 void Timer_StartPeriodic(TIM_TypeDef *tim, uint32_t periodMs, uint32_t priority,
                          TimerCallback callback);
 
+void Timer_SetTickHz(TIM_TypeDef *tim, uint32_t tickHz);
+
 #endif /* TIMER_H_ */

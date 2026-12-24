@@ -5,7 +5,7 @@
 #include "font5x7.h"
 
 #define FIRST_CHAR  32U     // space
-#define LAST_CHAR   131U
+#define LAST_CHAR   133U
 #define CHAR_COUNT  (LAST_CHAR - FIRST_CHAR + 1)
 
 // In code order: the index is (character - FIRST_CHAR)
@@ -110,6 +110,8 @@ static const uint8_t glyphs[][FONT5X7_WIDTH] = {
     { 0x10, 0x20, 0x7F, 0x20, 0x10 },  // 129  arrow down
     { 0x08, 0x08, 0x2A, 0x1C, 0x08 },  // 130  arrow right
     { 0x10, 0x1E, 0x5F, 0x1E, 0x10 },  // 131  bell
+    { 0x63, 0x55, 0x49, 0x55, 0x63 },  // 132  hourglass
+    { 0x38, 0x44, 0x5E, 0x54, 0x38 },  // 133  stopwatch
 };
 
 _Static_assert(sizeof(glyphs) / sizeof(glyphs[0]) == CHAR_COUNT,

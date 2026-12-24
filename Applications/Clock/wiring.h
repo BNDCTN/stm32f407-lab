@@ -82,4 +82,18 @@ void Wiring_SignalPlay(const uint16_t *pattern, uint16_t size, bool loop);
 
 void Wiring_SignalStop(void);
 
+// --- Stopwatch ---
+
+// Occupies TIM5. Leaves the counter stopped at 0
+void Wiring_StopwatchInit(void);
+
+void Wiring_StopwatchStart(void);
+
+void Wiring_StopwatchStop(void);
+
+void Wiring_StopwatchReset(void);
+
+// Since the last reset, wraps around after about 5 days
+uint32_t Wiring_StopwatchReadMs(void);
+
 #endif /* WIRING_H_ */

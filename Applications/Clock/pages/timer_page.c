@@ -6,6 +6,7 @@
 #include "timer_page.h"
 #include "timer_settings_page.h"
 #include "fault.h"
+#include "navigator.h"
 #include "services/time_service.h"
 #include "services/timer_service.h"
 #include "views/big_time_view.h"
@@ -15,6 +16,7 @@
 static void TimerPage_Draw(Canvas *canvas);
 static void TimerPage_Primary(void);
 static void TimerPage_Secondary(void);
+static void TimerPage_Dismiss(void);
 static const char *TimerPage_Title(TimerState state);
 static const char *TimerPage_Hint(TimerState state);
 
@@ -23,6 +25,17 @@ const Page timerPage = {
     .primaryAction = TimerPage_Primary,
     .secondaryAction = TimerPage_Secondary,
 };
+
+static const Page finishedPage = {
+    .draw = TimerPage_Draw,
+    .primaryAction = TimerPage_Dismiss,
+    .secondaryAction = TimerPage_Dismiss,
+};
+
+void TimerPage_OpenFinished(void)
+{
+    Navigator_Open(&finishedPage);
+}
 
 static void TimerPage_Draw(Canvas *canvas)
 {
@@ -69,6 +82,12 @@ static void TimerPage_Secondary(void)
     } else {
         TimerService_Reset();
     }
+}
+
+static void TimerPage_Dismiss(void)
+{
+    TimerService_Reset();
+    Navigator_Close();
 }
 
 static const char *TimerPage_Title(TimerState state)
