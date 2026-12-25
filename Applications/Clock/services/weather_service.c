@@ -71,11 +71,13 @@ static bool WeatherService_Start(uint32_t nowMs)
         sensorReady = Bmp280_Init(&sensor, sensorRead, sensorWrite);
 
         if (!sensorReady) {
+            hasData = false;
             return false;
         }
     }
 
     if (!Bmp280_StartMeasurement(&sensor)) {
+        hasData = false;
         return false;
     }
 
@@ -95,6 +97,7 @@ static bool WeatherService_Finish(uint32_t nowMs)
 
     if (!Bmp280_ReadData(&sensor, &latest)) {
         secondsLeft = 0U;
+        hasData = false;
         return false;
     }
 
