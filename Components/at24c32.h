@@ -28,14 +28,18 @@ typedef bool (*At24c32Write)(const uint8_t *data, uint32_t size);
 typedef bool (*At24c32WriteRead)(const uint8_t *txData, uint32_t txSize,
                                  uint8_t *rxData, uint32_t rxSize);
 
+typedef uint32_t (*At24c32GetTimeMs)(void);
+
 // Fields are private: use only the functions below
 typedef struct {
     At24c32WriteRead writeRead;
     At24c32Write write;
+    At24c32GetTimeMs getTimeMs;
     bool busy;
 } At24c32;
 
-void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write write);
+void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write write,
+                  At24c32GetTimeMs getTimeMs);
 
 // address: 0..4095, the first byte in the memory.
 // Returns false if the chip did not answer

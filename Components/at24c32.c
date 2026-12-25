@@ -7,19 +7,22 @@
 #include "at24c32.h"
 #include "fault.h"
 
-#define ADDRESS_SIZE    2U
-#define READY_ATTEMPTS  1000U   // a missed acknowledge takes ~25 us at 400 kHz: ~25 ms in all
+#define ADDRESS_SIZE        2U
+#define READY_TIMEOUT_MS    20U     // the write cycle takes up to 10 ms (datasheet), twice that
 
 static bool At24c32_WaitReady(At24c32 *eeprom);
 
-void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write write)
+void At24c32_Init(At24c32 *eeprom, At24c32WriteRead writeRead, At24c32Write write,
+                  At24c32GetTimeMs getTimeMs)
 {
     ASSERT(eeprom != NULL);
     ASSERT(writeRead != NULL);
     ASSERT(write != NULL);
+    ASSERT(getTimeMs != NULL);
 
     eeprom->writeRead = writeRead;
     eeprom->write = write;
+    eeprom->getTimeMs = getTimeMs;
     eeprom->busy = false;
 }
 
@@ -74,7 +77,9 @@ static bool At24c32_WaitReady(At24c32 *eeprom)
         return true;
     }
 
-    for (uint32_t attempt = 0U; attempt < READY_ATTEMPTS; attempt++) {
+    uint32_t startMs = eeprom->getTimeMs();
+
+    while (eeprom->getTimeMs() - startMs < READY_TIMEOUT_MS) {
         if (eeprom->write(probe, sizeof(probe))) {
             eeprom->busy = false;
             return true;

@@ -84,7 +84,7 @@ int main(void)
     StopwatchService_Init(Wiring_StopwatchStart, Wiring_StopwatchStop, Wiring_StopwatchReset,
                           Wiring_StopwatchReadMs);
 
-    At24c32_Init(&storage, Wiring_StorageWriteRead, Wiring_StorageWrite);
+    At24c32_Init(&storage, Wiring_StorageWriteRead, Wiring_StorageWrite, Tick_GetMs);
 
     if (!SettingsService_Init(&storage)) {
         ShowError();
