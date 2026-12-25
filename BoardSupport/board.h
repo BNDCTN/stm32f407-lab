@@ -61,6 +61,10 @@ typedef void (*BoardEventHandler)(void);
 // at once. Only from the main loop with interrupts enabled (ASSERT)
 uint32_t Board_WaitEvents(volatile uint32_t *pending);
 
+// Takes and clears *count that a handler increments, so no increment is lost
+// between the read and the clear. Only from the main loop (ASSERT)
+uint32_t Board_TakeCount(volatile uint32_t *count);
+
 // --- User button B1 ---
 
 void Board_ButtonInit(void);

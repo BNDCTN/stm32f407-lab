@@ -22,8 +22,9 @@ typedef enum {
     TIMER_STATE_COUNT,
 } TimerState;
 
-// Call once a second
-void TimerService_Update(void);
+// Call on every clock second. elapsedSeconds: since the last call, more than 1 when
+// seconds were missed
+void TimerService_Update(uint32_t elapsedSeconds);
 
 // Only in IDLE, otherwise ignored. seconds up to TIMER_MAX_SECONDS
 void TimerService_SetDuration(uint32_t seconds);

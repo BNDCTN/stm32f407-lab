@@ -52,7 +52,7 @@ static uint32_t duration = 0U;
 static uint32_t remaining = 0U;
 static uint8_t startBeepsLeft = START_BEEPS;
 
-void TimerService_Update(void)
+void TimerService_Update(uint32_t elapsedSeconds)
 {
     switch (currentState) {
     case TIMER_STATE_STARTING:
@@ -67,7 +67,10 @@ void TimerService_Update(void)
 
     case TIMER_STATE_RUNNING:
         ASSERT(remaining > 0U);
-        remaining--;
+
+        remaining = elapsedSeconds >= remaining
+            ? 0U
+            : remaining - elapsedSeconds;
 
         if (remaining == 0U) {
             NotificationService_BeepLong();

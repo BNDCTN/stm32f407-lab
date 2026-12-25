@@ -60,6 +60,7 @@ static const Page *const pages[] = { &clockPage, &weatherPage, &historyPage, &al
 
 // EVENT_SECOND at the start: the first screen does not wait for the interrupt
 static volatile uint32_t pendingEvents = EVENT_SECOND;
+static volatile uint32_t pendingSeconds = 0U;
 
 static void OnSecond(void);
 static void OnTurn(int32_t steps);
@@ -156,7 +157,7 @@ static void OnSecond(void)
 
     bool timerWasFinished = TimerService_State() == TIMER_STATE_FINISHED;
 
-    TimerService_Update();
+    TimerService_Update(Board_TakeCount(&pendingSeconds));
 
     if (!timerWasFinished && TimerService_State() == TIMER_STATE_FINISHED) {
         TimerPage_OpenFinished();
@@ -242,6 +243,7 @@ static void ShowError(void)
 
 static void HandleClockInterrupt(void)
 {
+    pendingSeconds++;
     pendingEvents |= EVENT_SECOND;     // safe: all event handlers have one priority
 }
 

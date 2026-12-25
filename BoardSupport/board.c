@@ -119,6 +119,22 @@ uint32_t Board_WaitEvents(volatile uint32_t *pending)
     return events;
 }
 
+uint32_t Board_TakeCount(volatile uint32_t *count)
+{
+    ASSERT(count != NULL);
+    ASSERT(__get_IPSR() == 0U);
+
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+
+    uint32_t taken = *count;
+    *count = 0U;
+
+    __set_PRIMASK(primask);
+
+    return taken;
+}
+
 void Board_ButtonInit(void)
 {
     // SYSCFG: EXTI port selection (EXTICR)
