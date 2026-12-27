@@ -3,7 +3,7 @@
 ## Layers
 
 ```
-Applications/   Sandbox, Clock               separate programs: main.c, wiring.c, controllers
+Applications/   Sandbox, Clock, MediaViewer  separate programs: main.c, wiring.c, controllers
     │
     ▼
 Components/     button, ssd1306, ds3231...   reusable building blocks, know nothing about the board

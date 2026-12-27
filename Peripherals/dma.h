@@ -37,6 +37,12 @@ typedef enum {
     DMA_MODE_CIRCULAR       // starts again from the first item, forever
 } DmaMode;
 
+typedef enum {
+    DMA_STATUS_RUNNING,
+    DMA_STATUS_DONE,        // all items were moved
+    DMA_STATUS_ERROR        // the stream stopped on a bus error
+} DmaStatus;
+
 typedef struct {
     DMA_Stream_TypeDef *stream;
     uint8_t channel;        // 0..7
@@ -52,6 +58,10 @@ void Dma_StartToPeripheral(const DmaConfig *config, volatile void *peripheral,
 
 void Dma_StartFromPeripheral(const DmaConfig *config, const volatile void *peripheral,
                              volatile void *destination, uint16_t count);
+
+// State of the last transfer started on the stream. Only for DMA_MODE_ONCE.
+// DONE is about the memory side: the peripheral may still be sending the last item
+DmaStatus Dma_GetStatus(const DMA_Stream_TypeDef *stream);
 
 // Returns when the stream is really off (the item in progress is finished)
 void Dma_Stop(DMA_Stream_TypeDef *stream);

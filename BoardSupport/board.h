@@ -26,10 +26,14 @@ typedef enum {
 
 #define BOARD_LED_LEVEL_MAX 1000U   // full brightness
 
+// Optional: 168 MHz from the crystal on the board instead of 16 MHz. Only before
+// Board_Init(). Returns false if the crystal did not start: the board works at 16 MHz
+bool Board_StartMaxClock(void);
+
 // Common start of every application: known peripheral state and system tick.
-// Call it first. It does NOT switch on LEDs or button: an application calls
-// the Board_XxxInit() of the parts it uses, the rest stays off and its pins
-// and timers are free. Using a part before its init triggers ASSERT.
+// Call it first, only Board_StartMaxClock() may go before. It does NOT switch on LEDs
+// or button: an application calls the Board_XxxInit() of the parts it uses, the rest
+// stays off and its pins and timers are free. Using a part before its init triggers ASSERT.
 void Board_Init(void);
 
 // --- LEDs ---
@@ -80,5 +84,10 @@ void Board_ButtonEnableEdgeInterrupt(BoardEventHandler onEdge);
 
 // Calls onPeriod every periodMs (1..6553). Needs no init. Occupies TIM2.
 void Board_StartPeriodicEvent(uint32_t periodMs, BoardEventHandler onPeriod);
+
+// --- Delay ---
+
+// Waits at least ms and blocks the caller. Not from an interrupt (ASSERT)
+void Board_WaitMs(uint32_t ms);
 
 #endif /* BOARD_H_ */

@@ -60,4 +60,7 @@ void Gpio_Configure(GpioPin pin, GpioMode mode, GpioPull pull,
 
 bool Gpio_Read(GpioPin pin);
 
+// Safe against interrupts that write other pins of the same port
+void Gpio_Write(GpioPin pin, bool high);
+
 #endif /* GPIO_H_ */

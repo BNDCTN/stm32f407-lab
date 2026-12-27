@@ -9,8 +9,8 @@
     "stm32.svdFile": "C:/ST/STM32CubeIDE_2.1.1/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.productdb.debug_2.2.400.202601091600/resources/cmsis/STMicroelectronics_CMSIS_SVD/STM32F407.svd",
 
     // ---- Application to build, flash (tasks) and debug (F5) ------------------
-    // Name of a folder in Applications/: "Sandbox" or "Clock"
-    "stm32.app": "Clock",
+    // Name of a folder in Applications/: "Sandbox", "Clock" or "MediaViewer"
+    "stm32.app": "MediaViewer",
 
     // ---- IntelliSense (C/C++ extension) --------------------------------------
     // Must match the build: same compiler, includes and defines as the Makefile

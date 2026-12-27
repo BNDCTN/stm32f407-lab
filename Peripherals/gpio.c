@@ -52,3 +52,11 @@ bool Gpio_Read(GpioPin pin)
     ASSERT(pin.pin < 16U);
     return (pin.port->IDR & BIT(pin.pin)) != 0U;
 }
+
+void Gpio_Write(GpioPin pin, bool high)
+{
+    ASSERT(pin.pin < 16U);
+
+    // BSRR: the low half sets a pin, the high half resets it
+    pin.port->BSRR = high ? BIT(pin.pin) : BIT(pin.pin + 16U);
+}

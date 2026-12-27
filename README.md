@@ -10,6 +10,7 @@ The repository holds several independent firmwares that share the same drivers.
 |---|---|---|
 | **Clock** | Shows the date, time and weekday on an OLED display. The time comes from an RTC module with a battery, so it survives a power-off. Measures the temperature and pressure once a minute and draws a graph of the last 24 hours. Has an alarm that blinks an LED , a countdown timer and a stopwatch. A rotary encoder switches the pages, its button opens the settings of a page. The settings and the weather history are kept in an EEPROM. | SSD1306 128x64 (I2C), DS3231 module with an AT24C32 EEPROM, BMP280, rotary encoder, LED |
 | **Sandbox** | Button B1 switches the breathing animation of the on-board LEDs, a rotary encoder dims an external LED. | LED, rotary encoder |
+| **MediaViewer** | In progress. The goal is a file browser and image viewer for a microSD card on an ST7789 display, later with simple video. For now it shows one image: the green LED means the frame was sent, the red one that sending failed, the orange one that the CPU runs at 16 MHz instead of 168. | ST7789 display |
 | **lcd_diag** | Stand-alone test of an ST7789 SPI display. Wiring and the meaning of the LEDs: [lcd_diag.c](Tools/lcd_diag/lcd_diag.c). | ST7789 display |
 
 ### Clock: wiring
@@ -56,13 +57,30 @@ If the DS3231 reports that its time was lost (on the first start, or after it wa
 | Encoder B | PE8 |
 | Encoder common pin | GND |
 
+### MediaViewer: wiring
+
+The same as for `lcd_diag`.
+
+| Display pin | Board |
+|---|---|
+| VCC | 3V |
+| GND | GND |
+| SCL | PB13 |
+| SDA | PB15 |
+| CS | PB12 |
+| DC | PB14 |
+| RES | PB11 |
+| BLK | PB1 |
+
+**Images:** [Tools/image_to_rgb565.py](Tools/README.md) converts PNG, JPEG and BMP files for the display. The images are not in the repository: before the first build, make `Applications/MediaViewer/images/back4blood.h` from any picture.
+
 ## Build and flash
 
 You need Windows, [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html) (its compiler, `make` and programmer are used) and VS Code with the C/C++ and Cortex-Debug extensions.
 
 1. Open the folder in VS Code and install the recommended extensions.
 2. In [.vscode/settings.json](.vscode/settings.json), correct the `stm32.*` paths and `C_Cpp.default.compilerPath` for your version of CubeIDE.
-3. In the same file, select the application: `"stm32.app": "Clock"` or `"Sandbox"`.
+3. In the same file, select the application: `"stm32.app": "Clock"`, `"Sandbox"` or `"MediaViewer"`.
 4. Connect the board with the USB cable to the ST-LINK connector.
 
 | Action | How |
@@ -78,6 +96,7 @@ From a terminal, with `make` and `arm-none-eabi-gcc` in `PATH`:
 ```
 make APP=Clock
 make APP=Sandbox
+make APP=MediaViewer
 make lcd_diag
 ```
 
@@ -88,12 +107,12 @@ The result is in `build/`.
 ```
 Applications/   firmwares: main.c, wiring.c (what is connected by hand), controllers;
                 larger ones split into services/, pages/ and views/
-Components/     button, encoder, press detector, canvas, font, calendar, LED effects, CRC-16, SSD1306, DS3231, BMP280, AT24C32: know nothing about the board
+Components/     button, encoder, press detector, canvas, font, calendar, LED effects, CRC-16, SSD1306, ST7789, DS3231, BMP280, AT24C32: know nothing about the board
 BoardSupport/   what is soldered on the board: LEDs, button
-Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C
+Peripherals/    register-level drivers: GPIO, RCC, EXTI, timers, PWM, DMA, I2C, SPI
 Core/           startup code, system files, fault handling
 Drivers/        CMSIS and HAL from ST, not edited
-Tools/          stand-alone diagnostic firmware
+Tools/          stand-alone diagnostic firmware, image converter
 Learning/       old notes, not part of the build
 ```
 

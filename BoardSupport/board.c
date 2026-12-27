@@ -54,6 +54,11 @@ static bool buttonReady = false;
 
 static void Board_ResetPeripherals(void);
 
+bool Board_StartMaxClock(void)
+{
+    return Rcc_StartPll168MHz();
+}
+
 void Board_Init(void)
 {
     Board_ResetPeripherals();
@@ -161,6 +166,17 @@ void Board_StartPeriodicEvent(uint32_t periodMs, BoardEventHandler onPeriod)
 {
     Rcc_EnableClocks(0U, RCC_APB1ENR_TIM2EN, 0U);
     Timer_StartPeriodic(PERIODIC_TIMER, periodMs, BOARD_EVENT_IRQ_PRIORITY, onPeriod);
+}
+
+void Board_WaitMs(uint32_t ms)
+{
+    ASSERT(__get_IPSR() == 0U);     // the tick may not advance in an interrupt
+
+    uint32_t startMs = Tick_GetMs();
+
+    // "<=": the first millisecond may be almost over
+    while (Tick_GetMs() - startMs <= ms) {
+    }
 }
 
 // A debugger "core reset" restarts the CPU but leaves peripherals configured

@@ -17,6 +17,10 @@ typedef enum {
     DMA_DIRECTION_TO_PERIPHERAL   = 1U
 } DmaDirection;
 
+// Streams 0-3 are in the LISR/LIFCR registers, 4-7 in HISR/HIFCR; inside a register
+// the four flag groups start at irregular bits
+static const uint8_t flagGroupShift[4] = { 0U, 6U, 16U, 22U };
+
 static void Dma_Start(const DmaConfig *config, DmaDirection direction,
                       uint32_t peripheralAddress, uint32_t memoryAddress, uint16_t count);
 static DMA_TypeDef *Dma_GetController(const DMA_Stream_TypeDef *stream);
@@ -36,6 +40,27 @@ void Dma_StartFromPeripheral(const DmaConfig *config, const volatile void *perip
 {
     Dma_Start(config, DMA_DIRECTION_FROM_PERIPHERAL,
               (uint32_t)peripheral, (uint32_t)destination, count);
+}
+
+DmaStatus Dma_GetStatus(const DMA_Stream_TypeDef *stream)
+{
+    DMA_TypeDef *dma = Dma_GetController(stream);
+    uint32_t index = Dma_GetStreamIndex(stream);
+
+    uint32_t status = index < 4U ? dma->LISR : dma->HISR;
+    uint32_t flags = status >> flagGroupShift[index % 4U];     // now as for stream 0
+
+    // Only TE stops the stream. FE may appear in direct mode when the memory bus is
+    // busy: the transfer goes on and nothing is lost
+    if ((flags & DMA_LISR_TEIF0) != 0U) {
+        return DMA_STATUS_ERROR;
+    }
+
+    if ((flags & DMA_LISR_TCIF0) != 0U) {
+        return DMA_STATUS_DONE;
+    }
+
+    return DMA_STATUS_RUNNING;
 }
 
 void Dma_Stop(DMA_Stream_TypeDef *stream)
@@ -120,15 +145,11 @@ static uint32_t Dma_GetStreamIndex(const DMA_Stream_TypeDef *stream)
     return index;
 }
 
-// Streams 0-3 are in LIFCR, 4-7 in HIFCR; inside a register
-// the four flag groups start at irregular bits 0, 6, 16, 22
 static void Dma_ClearFlags(const DMA_Stream_TypeDef *stream)
 {
-    static const uint8_t groupShift[4] = { 0U, 6U, 16U, 22U };
-
     DMA_TypeDef *dma = Dma_GetController(stream);
     uint32_t index = Dma_GetStreamIndex(stream);
-    uint32_t flags = DMA_ALL_STREAM_FLAGS << groupShift[index % 4U];
+    uint32_t flags = DMA_ALL_STREAM_FLAGS << flagGroupShift[index % 4U];
 
     if (index < 4U) {
         dma->LIFCR = flags;     // write 1 to clear, zeros have no effect
